@@ -50,9 +50,11 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
   başına; MP/DNF/DSQ/DNS = 0. Çok günlü yarışta genel sıra = günlük puanların toplamı.
   (`App\Services\ResultImportService`, `ResultController`)
 - **Puan dışı** (`App\Services\ScoringRules`): adı "Yeni Başlayan" içeren kategoriler (Türkçe/ASCII,
-  harf duyarsız) ve **tasnif dışı** sporcular (OE2010 CSV `td` sütunu = X → durum `NC`) listelenir ama
-  sıra/puan almaz, birincinin süresine katılmaz, sezon tablosuna girmez. Eski içe aktarmalarda td
-  bilgisi yok → o yarışlar panelden yeniden "İçe aktar" yapılmalı.
+  harf duyarsız; sitedeki `categories.name` **ya da** CSV'den saklanan `event_results.category_name`)
+  ve **tasnif dışı** sporcular (OE2010 CSV `td` sütunu = X → durum `TD`) listelenir ama sıra/puan
+  almaz, birincinin süresine katılmaz, sezon tablosuna girmez. `NC` ayrı: sıralama dışı (süresiz OK /
+  bilinmeyen tasnif kodu), sezon tablosunda kalır. Eski içe aktarmalarda td ve CSV kategori adı yok →
+  o yarışlar panelden yeniden "İçe aktar" yapılmalı.
 - Sonuç kaynağı OE2010 "Raporu dışa aktar" → CSV (noktalı virgül, Windows-1254). Kolonlar başlık adına
   göre değil **sıraya göre** okunur. Sporcu eşleştirme TC (Text1–3, checksum'lı) → kiralık olmayan çip;
   eşleşmeyenler ad/kulüp ile yine listelenir.
@@ -79,7 +81,8 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 Tamamlandı ve canlıda: tüm backend modülleri (Auth, kulüp/kategori, sporcu, yarış + dosyalar/SKB,
 kayıt, iletişim, CMS, kurumsal, hakem, admin), yeni frontend, CSRF, CORS whitelist, `.env`,
 puanlı sonuçlar (migration 011), sezon puan tablosu (migration 012). Canlıya uygulanmış son
-migration: **012**.
+migration: **012** (013 giriş güvenliği ve 014 sonuç kategori adı/status varchar repoda, canlıya
+kullanıcı uygulayacak).
 
 Kalan işler:
 1. **SMTP şifre rotasyonu** (kullanıcı) — eski şifre repoda düz metin durmuştu.

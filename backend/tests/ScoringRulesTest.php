@@ -28,6 +28,20 @@ final class ScoringRulesTest extends TestCase
         ];
     }
 
+    public function testBirdenFazlaAddanBiriEslesirseYeter(): void
+    {
+        // Sitede kod kayıtlı değil (ad yok), CSV'deki ad "Yeni Başlayan"
+        $this->assertTrue(ScoringRules::isUnscoredCategory(null, 'Yeni Başlayan Erkek'));
+        $this->assertTrue(ScoringRules::isUnscoredCategory('Yeni Başlayan', 'YB'));
+        $this->assertFalse(ScoringRules::isUnscoredCategory('Erkekler 21', 'H21'));
+        $this->assertFalse(ScoringRules::isUnscoredCategory());
+    }
+
+    public function testTasnifDisiDurumuSiralamaDisindanAyri(): void
+    {
+        $this->assertSame('TD', ScoringRules::NOT_CLASSIFIED);
+    }
+
     #[DataProvider('adlar')]
     public function testYeniBaslayanAdaGoreTaninir(?string $name, bool $expected): void
     {

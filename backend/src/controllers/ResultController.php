@@ -28,7 +28,7 @@ final class ResultController
 
     $st = $pdo->prepare("
       SELECT r.stage_no, r.athlete_id, r.category_code, r.first_name, r.last_name, r.club_name,
-             r.time_ms, r.status, r.position, r.points,
+             r.time_ms, r.status, r.position, r.points, r.category_name AS csv_category_name,
              c.id AS category_order, c.name AS category_name
       FROM event_results r
       LEFT JOIN categories c ON c.id = r.category_id
@@ -45,13 +45,13 @@ final class ResultController
       $code = (string)$r['category_code'];
 
       if (!isset($cats[$code])) {
-        $catName = $r['category_name'] ?? $code;
         $cats[$code] = [
           'code'    => $code,
-          'name'    => $catName,
+          'name'    => $r['category_name'] ?? $r['csv_category_name'] ?? $code,
           'order'   => $r['category_order'] !== null ? (int)$r['category_order'] : PHP_INT_MAX,
-          // "Yeni Başlayan": listelenir ama puan/sıra yok (eski içe aktarmalarda saklı puan da gizlenir)
-          'scored'  => !ScoringRules::isUnscoredCategory($catName),
+          // "Yeni Başlayan": listelenir ama puan/sıra yok (eski içe aktarmalarda saklı puan da gizlenir).
+          // Sitedeki ad ve CSV'deki ad birlikte bakılır: kod sitede kayıtlı olmasa da tanınsın.
+          'scored'  => !ScoringRules::isUnscoredCategory($r['category_name'], $r['csv_category_name']),
           'entries' => [],
         ];
       }
@@ -99,7 +99,7 @@ final class ResultController
              COALESCE(e.season_start_year,
                       IF(MONTH(e.start_date) >= 9, YEAR(e.start_date), YEAR(e.start_date) - 1)) AS season,
              r.stage_no, r.athlete_id, r.category_code, r.first_name, r.last_name, r.club_name,
-             r.status, r.points,
+             r.status, r.points, r.category_name AS csv_category_name,
              c.id AS category_order, c.name AS category_name
       FROM event_results r
       JOIN events e ON e.id = r.event_id
@@ -107,6 +107,12 @@ final class ResultController
       WHERE e.counts_for_season = 1 AND r.category_code IS NOT NULL
       ORDER BY e.start_date, e.id, r.stage_no
     ")->fetchAll();
+
+    // Sezon tablosuna girmeyenler: tasnif dışı (TD) ve "Yeni Başlayan" kategorileri.
+    // Yarış-günü sütunları ve "· N. Gün" etiketleri de bunlar çıkarıldıktan sonra hesaplanır.
+    $rows = array_values(array_filter($rows, fn($r) =>
+      $r['status'] !== ScoringRules::NOT_CLASSIFIED
+      && !ScoringRules::isUnscoredCategory($r['category_name'], $r['csv_category_name'])));
 
     $seasons = array_values(array_unique(array_map(fn($r) => (int)$r['season'], $rows)));
     rsort($seasons);
@@ -123,12 +129,6 @@ final class ResultController
     $cats = [];
     foreach ($rows as $r) {
       if ((int)$r['season'] !== $season) continue;
-
-      // Sezon tablosuna girmeyenler: tasnif dışı (NC) ve "Yeni Başlayan" kategorileri
-      if ($r['status'] === ScoringRules::NOT_CLASSIFIED
-        || ScoringRules::isUnscoredCategory($r['category_name'] ?? (string)$r['category_code'])) {
-        continue;
-      }
 
       $eventId = (int)$r['event_id'];
       $stage = (int)$r['stage_no'];
@@ -148,7 +148,7 @@ final class ResultController
       $code = (string)$r['category_code'];
       $cats[$code] ??= [
         'code'    => $code,
-        'name'    => $r['category_name'] ?? $code,
+        'name'    => $r['category_name'] ?? $r['csv_category_name'] ?? $code,
         'order'   => $r['category_order'] !== null ? (int)$r['category_order'] : PHP_INT_MAX,
         'entries' => [],
       ];

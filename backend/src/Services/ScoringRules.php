@@ -7,20 +7,26 @@ namespace App\Services;
  *
  *  - "Yeni Başlayan" kategorileri puana dahil edilmez: sporcular süreleriyle listelenir,
  *    sıra ve puan almaz, sezon tablosuna girmez. Kategori ADINA göre tanınır (kod değişse de çalışsın).
- *  - Tasnif dışı (OE2010 "td" sütunu = X) sporcular durum `NC` ile kaydedilir; puan/sıra almaz,
- *    birincinin süresine katılmaz, sezon tablosuna girmez.
+ *  - Tasnif dışı (OE2010 "td" sütunu = X) sporcular durum `TD` ile kaydedilir; puan/sıra almaz,
+ *    birincinin süresine katılmaz, sezon tablosuna girmez. (`NC` = sıralama dışı: süresiz "OK" ya da
+ *    bilinmeyen tasnif kodu; sezon tablosunda kalır.)
  */
 final class ScoringRules
 {
-    public const NOT_CLASSIFIED = 'NC';
+    public const NOT_CLASSIFIED = 'TD';
 
-    /** "YENİ BAŞLAYAN Erkek", "yeni baslayan", "Yeni  Başlayan-K" → true */
-    public static function isUnscoredCategory(?string $name): bool
+    /**
+     * "YENİ BAŞLAYAN Erkek", "yeni baslayan", "Yeni  Başlayan-K" → true.
+     * Birden fazla ad verilebilir (sitedeki kategori adı + CSV'deki ad); biri eşleşirse yeter.
+     */
+    public static function isUnscoredCategory(?string ...$names): bool
     {
-        if ($name === null || $name === '') {
-            return false;
+        foreach ($names as $name) {
+            if ($name !== null && $name !== '' && str_contains(self::normalize($name), 'yeni baslayan')) {
+                return true;
+            }
         }
-        return str_contains(self::normalize($name), 'yeni baslayan');
+        return false;
     }
 
     /** Türkçe büyük/küçük harf + aksan farklarını yok sayan karşılaştırma biçimi. */

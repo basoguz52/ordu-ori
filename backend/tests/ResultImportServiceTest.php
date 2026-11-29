@@ -102,7 +102,7 @@ final class ResultImportServiceTest extends TestCase
     public function testTasnifDisiBirinciyiDegistirmezVePuanAlmaz(): void
     {
         $r = self::byName(S::score([
-            self::row('H21', 1200, 'NC', 'td'),   // en hızlı ama tasnif dışı
+            self::row('H21', 1200, 'TD', 'td'),   // en hızlı ama tasnif dışı
             self::row('H21', 1500, 'OK', 'a'),
             self::row('H21', 1800, 'OK', 'b'),
         ]));
@@ -170,7 +170,7 @@ final class ResultImportServiceTest extends TestCase
     /** Okunan kolonlar: 3 çip, 5 soyad, 6 ad, 13 süre, 14 tasnif, 19/20 kulüp, 25 kat.kodu, 26 kat.adı, 35-37 text, 48 kiralık */
     private static function oeRow(string $first, string $last, string $time, string $cls, string $cat, array $extra = []): array
     {
-        return [5 => $last, 6 => $first, 13 => $time, 14 => $cls, 19 => 'Ordu', 20 => 'GSK', 25 => $cat, 26 => $cat . ' Adı'] + $extra;
+        return array_replace([5 => $last, 6 => $first, 13 => $time, 14 => $cls, 19 => 'Ordu', 20 => 'GSK', 25 => $cat, 26 => $cat . ' Adı'], $extra);
     }
 
     public function testCsvWindows1254TurkceKarakterVeKolonSirasi(): void
@@ -230,13 +230,21 @@ final class ResultImportServiceTest extends TestCase
             self::oeRow('E', 'F', '', '3', 'H21', [10 => 'X']),   // MP olan tasnif dışı: MP kalır
             self::oeRow('G', 'H', '22:00', '0', 'H21'),
         ]));
-        $this->assertSame(['NC', 'NC', 'MP', 'OK'], array_column($rows, 'status'));
+        $this->assertSame(['TD', 'TD', 'MP', 'OK'], array_column($rows, 'status'));
         $this->assertSame([true, true, true, false], array_column($rows, 'not_classified'));
         $this->assertSame(1200, $rows[0]['time_sec']); // süre korunur
 
         $scored = S::score($rows);
         $this->assertSame([null, null, null, 1], array_column($scored, 'position'));
         $this->assertSame(1000, $scored[3]['points']);
+    }
+
+    public function testBosKategoriAdiKodaDuser(): void
+    {
+        $rows = S::parseCsv(self::oeCsv([
+            self::oeRow('A', 'B', '20:00', '0', 'H21', [26 => '']),
+        ]));
+        $this->assertSame('H21', $rows[0]['category_name']);
     }
 
     public function testSuresizOkSatiriPuanlanmaz(): void

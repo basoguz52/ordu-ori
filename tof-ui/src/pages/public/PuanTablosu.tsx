@@ -38,7 +38,7 @@ function stageRows(entries: ScoreEntry[], stage: number) {
   const key = String(stage);
   const timeOf = (e: ScoreEntry) => {
     const r = e.results[key];
-    return (r.status === "OK" || r.status === "NC") && r.time_sec !== null ? r.time_sec : null;
+    return (r.status === "OK" || r.status === "TD") && r.time_sec !== null ? r.time_sec : null;
   };
   return entries
     .filter((e) => e.results[key])
@@ -60,11 +60,11 @@ function stageRows(entries: ScoreEntry[], stage: number) {
 /** Süre hücresi: OK → süre; tasnif dışı → süre + etiket; diğer durumlar → etiket. */
 function TimeCell({ r }: { r: StageResult }) {
   if (r.status === "OK") return <>{formatRaceTime(r.time_sec)}</>;
-  if (r.status === "NC" && r.time_sec !== null) {
+  if (r.status === "TD" && r.time_sec !== null) {
     return (
       <span className="inline-flex flex-col items-end leading-tight">
         <span>{formatRaceTime(r.time_sec)}</span>
-        <span className="text-xs text-muted-foreground">{STATUS_LABEL.NC}</span>
+        <span className="text-xs text-muted-foreground">{STATUS_LABEL.TD}</span>
       </span>
     );
   }
@@ -149,7 +149,7 @@ function TotalTable({ category, stages }: { category: ScoreCategory; stages: num
                   ) : r.status === "OK" ? (
                     r.points
                   ) : (
-                    <span title={STATUS_LABEL[r.status]}>{r.status === "NC" ? "TD" : r.status}</span>
+                    <span title={STATUS_LABEL[r.status]}>{r.status}</span>
                   )}
                 </td>
               );

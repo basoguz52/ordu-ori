@@ -110,6 +110,11 @@ export function Carousel() {
         swipe.current = null;
         setPaused(false);
       }}
+      // Fare carousel dışında bırakılırsa pointerup buraya gelmez: yarım kalan sürüklemeyi unut
+      // (yoksa sonraki tıklama eski başlangıç noktasıyla kaydırma sayılır).
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") swipe.current = null;
+      }}
       onClickCapture={(e) => {
         // Dokunmatik kaydırma tıklama üretmez; yalnızca hemen ardından gelen tıklamayı yut.
         if (Date.now() - swipedAt.current < 250) {

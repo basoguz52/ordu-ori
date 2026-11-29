@@ -95,10 +95,10 @@ class ResultImportService
             if (($last === '' && $first === '') || $code === '') continue;
 
             $classifier = $c[self::COL_CLASSIFIER] ?? '';
-            $status = self::STATUS_BY_CLASSIFIER[$classifier] ?? 'NC';
+            $status = self::STATUS_BY_CLASSIFIER[$classifier] ?? 'NC'; // NC = sıralama dışı
             $time = self::parseTime($c[self::COL_TIME] ?? '');
             if ($status === 'OK' && ($time === null || $time <= 0)) {
-                $status = ScoringRules::NOT_CLASSIFIED; // süresiz "OK" satırı puanlanamaz
+                $status = 'NC'; // süresiz "OK" satırı puanlanamaz (sıralama dışı)
             }
             // Tasnif dışı yarışan: süresi listelenir ama puan/sıra almaz (OK değilse kendi durumu kalır)
             $nc = strtoupper($c[self::COL_NC] ?? '') === 'X';
@@ -121,7 +121,7 @@ class ResultImportService
                 'last_name'     => $last,
                 'club_name'     => trim(($c[self::COL_CLUB_A] ?? '') . ' ' . ($c[self::COL_CLUB_B] ?? '')),
                 'category_code' => $code,
-                'category_name' => $c[self::COL_CAT_NAME] ?? $code,
+                'category_name' => ($c[self::COL_CAT_NAME] ?? '') !== '' ? $c[self::COL_CAT_NAME] : $code,
                 'time_sec'      => $time,
                 'status'        => $status,
                 'chip'          => $chip !== '' ? $chip : null,
@@ -153,7 +153,7 @@ class ResultImportService
      * Sıra ve puanı kategori bazında hesaplar (satırlara position/points ekler).
      * Eşit süreler aynı sırayı ve aynı puanı alır.
      * Yalnızca durumu OK olan ve puana dahil kategorideki satırlar sıralanır; birincinin süresi de
-     * bunlar arasından alınır (tasnif dışı = NC, "Yeni Başlayan" kategorisi → sıra yok, 0 puan).
+     * bunlar arasından alınır (tasnif dışı = TD, "Yeni Başlayan" kategorisi → sıra yok, 0 puan).
      */
     public static function score(array $rows): array
     {
@@ -246,9 +246,9 @@ class ResultImportService
 
             $ins = $pdo->prepare("
                 INSERT INTO event_results
-                  (event_id, stage_no, athlete_id, category_id, category_code, first_name, last_name,
-                   club_name, time_ms, status, position, points, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                  (event_id, stage_no, athlete_id, category_id, category_code, category_name, first_name,
+                   last_name, club_name, time_ms, status, position, points, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ");
             foreach ($rows as $r) {
                 $ins->execute([
@@ -257,6 +257,7 @@ class ResultImportService
                     $r['athlete_id'],
                     $categoryIds[$r['category_code']] ?? null,
                     $r['category_code'],
+                    mb_substr($r['category_name'], 0, 190),
                     $r['first_name'],
                     $r['last_name'],
                     $r['club_name'],

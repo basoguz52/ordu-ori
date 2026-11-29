@@ -3,7 +3,7 @@ import { api } from "@/lib/apiClient";
 
 /* ------------------------------ Public ------------------------------ */
 
-export type ScoreStatus = "OK" | "DNS" | "DNF" | "MP" | "DSQ" | "OT" | "NC";
+export type ScoreStatus = "OK" | "DNS" | "DNF" | "MP" | "DSQ" | "OT" | "NC" | "TD";
 
 export interface StageResult {
   time_sec: number | null;
@@ -43,7 +43,9 @@ export const STATUS_LABEL: Record<ScoreStatus, string> = {
   MP: "Eksik kontrol",
   DSQ: "Diskalifiye",
   OT: "Süre aşımı",
-  NC: "Tasnif dışı",
+  NC: "Sıralama dışı",
+  /** OE2010 "td" = X: süresi var ama puan/sıra almaz */
+  TD: "Tasnif dışı",
 };
 
 /** 1757 → "29:17", 3928 → "1:05:28" */

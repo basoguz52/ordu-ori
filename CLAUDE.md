@@ -49,6 +49,10 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 - **Ferdi puan** = `round(birincinin süresi × 1000 / sporcunun süresi)`, yarış **günü** + kategori
   başına; MP/DNF/DSQ/DNS = 0. Çok günlü yarışta genel sıra = günlük puanların toplamı.
   (`App\Services\ResultImportService`, `ResultController`)
+- **Puan dışı** (`App\Services\ScoringRules`): adı "Yeni Başlayan" içeren kategoriler (Türkçe/ASCII,
+  harf duyarsız) ve **tasnif dışı** sporcular (OE2010 CSV `td` sütunu = X → durum `NC`) listelenir ama
+  sıra/puan almaz, birincinin süresine katılmaz, sezon tablosuna girmez. Eski içe aktarmalarda td
+  bilgisi yok → o yarışlar panelden yeniden "İçe aktar" yapılmalı.
 - Sonuç kaynağı OE2010 "Raporu dışa aktar" → CSV (noktalı virgül, Windows-1254). Kolonlar başlık adına
   göre değil **sıraya göre** okunur. Sporcu eşleştirme TC (Text1–3, checksum'lı) → kiralık olmayan çip;
   eşleşmeyenler ad/kulüp ile yine listelenir.

@@ -15,9 +15,12 @@ final class ResultImportServiceTest extends TestCase
 {
     // ---------- score() ----------
 
-    private static function row(string $cat, ?int $sec, string $status = 'OK', string $name = ''): array
+    private static function row(string $cat, ?int $sec, string $status = 'OK', string $name = '', ?string $catName = null): array
     {
-        return ['category_code' => $cat, 'time_sec' => $sec, 'status' => $status, 'first_name' => $name];
+        return [
+            'category_code' => $cat, 'category_name' => $catName ?? $cat,
+            'time_sec' => $sec, 'status' => $status, 'first_name' => $name,
+        ];
     }
 
     private static function byName(array $rows): array
@@ -94,6 +97,35 @@ final class ResultImportServiceTest extends TestCase
         $this->assertSame([1, 1000], [$r['d1']['position'], $r['d1']['points']]);
         $this->assertSame([2, 500], [$r['h2']['position'], $r['h2']['points']]);
         $this->assertSame([2, 800], [$r['d2']['position'], $r['d2']['points']]);
+    }
+
+    public function testTasnifDisiBirinciyiDegistirmezVePuanAlmaz(): void
+    {
+        $r = self::byName(S::score([
+            self::row('H21', 1200, 'NC', 'td'),   // en hızlı ama tasnif dışı
+            self::row('H21', 1500, 'OK', 'a'),
+            self::row('H21', 1800, 'OK', 'b'),
+        ]));
+        $this->assertSame([null, 0], [$r['td']['position'], $r['td']['points']]);
+        $this->assertSame([1, 1000], [$r['a']['position'], $r['a']['points']]);
+        $this->assertSame([2, 833], [$r['b']['position'], $r['b']['points']]);
+    }
+
+    public function testYeniBaslayanKategorisiPuanVeSiraAlmaz(): void
+    {
+        $r = self::byName(S::score([
+            self::row('YB', 900, 'OK', 'y1', 'Yeni Başlayan'),
+            self::row('YB', 1100, 'OK', 'y2', 'Yeni Başlayan'),
+            self::row('H21', 1500, 'OK', 'h1', 'Erkekler 21'),
+            self::row('H21', 3000, 'OK', 'h2', 'Erkekler 21'),
+        ]));
+        foreach (['y1', 'y2'] as $k) {
+            $this->assertNull($r[$k]['position'], $k);
+            $this->assertSame(0, $r[$k]['points'], $k);
+            $this->assertSame('OK', $r[$k]['status'], $k); // süresi/durumu listede görünür
+        }
+        $this->assertSame([1, 1000], [$r['h1']['position'], $r['h1']['points']]);
+        $this->assertSame([2, 500], [$r['h2']['position'], $r['h2']['points']]);
     }
 
     public function testSatirSirasiKorunur(): void
@@ -188,6 +220,23 @@ final class ResultImportServiceTest extends TestCase
         foreach ($map as $code => $_) $in[] = self::oeRow('A' . $code, 'B', '20:00', (string)$code, 'H21');
         $rows = S::parseCsv(self::oeCsv($in));
         $this->assertSame(array_values($map), array_column($rows, 'status'));
+    }
+
+    public function testTdSutunuTasnifDisiYapar(): void
+    {
+        $rows = S::parseCsv(self::oeCsv([
+            self::oeRow('A', 'B', '20:00', '0', 'H21', [10 => 'X']),
+            self::oeRow('C', 'D', '25:00', '0', 'H21', [10 => 'x']),
+            self::oeRow('E', 'F', '', '3', 'H21', [10 => 'X']),   // MP olan tasnif dışı: MP kalır
+            self::oeRow('G', 'H', '22:00', '0', 'H21'),
+        ]));
+        $this->assertSame(['NC', 'NC', 'MP', 'OK'], array_column($rows, 'status'));
+        $this->assertSame([true, true, true, false], array_column($rows, 'not_classified'));
+        $this->assertSame(1200, $rows[0]['time_sec']); // süre korunur
+
+        $scored = S::score($rows);
+        $this->assertSame([null, null, null, 1], array_column($scored, 'position'));
+        $this->assertSame(1000, $scored[3]['points']);
     }
 
     public function testSuresizOkSatiriPuanlanmaz(): void

@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\ResultImportService;
+use App\Services\ScoringRules;
 use App\Support\ApiException;
 
 /**
@@ -44,13 +45,17 @@ final class ResultController
       $code = (string)$r['category_code'];
 
       if (!isset($cats[$code])) {
+        $catName = $r['category_name'] ?? $code;
         $cats[$code] = [
           'code'    => $code,
-          'name'    => $r['category_name'] ?? $code,
+          'name'    => $catName,
           'order'   => $r['category_order'] !== null ? (int)$r['category_order'] : PHP_INT_MAX,
+          // "Yeni Başlayan": listelenir ama puan/sıra yok (eski içe aktarmalarda saklı puan da gizlenir)
+          'scored'  => !ScoringRules::isUnscoredCategory($catName),
           'entries' => [],
         ];
       }
+      $scored = $cats[$code]['scored'];
 
       // Aynı kişiyi günler arasında birleştir: eşleşmişse sporcu id'si, değilse ad.
       $name = trim($r['first_name'] . ' ' . $r['last_name']);
@@ -61,12 +66,13 @@ final class ResultController
       $entry = &$cats[$code]['entries'][$key];
       $entry ??= ['name' => $name, 'club_name' => $r['club_name'], 'total' => 0, 'results' => []];
       $entry['club_name'] = $r['club_name']; // en son günün kulübü
-      $entry['total'] += (int)$r['points'];
+      $points = $scored ? (int)$r['points'] : 0;
+      $entry['total'] += $points;
       $entry['results'][(string)$stage] = [
         'time_sec' => $r['time_ms'] !== null ? intdiv((int)$r['time_ms'], 1000) : null,
         'status'   => $r['status'],
-        'position' => $r['position'] !== null ? (int)$r['position'] : null,
-        'points'   => (int)$r['points'],
+        'position' => $scored && $r['position'] !== null ? (int)$r['position'] : null,
+        'points'   => $points,
       ];
       unset($entry);
     }
@@ -117,6 +123,12 @@ final class ResultController
     $cats = [];
     foreach ($rows as $r) {
       if ((int)$r['season'] !== $season) continue;
+
+      // Sezon tablosuna girmeyenler: tasnif dışı (NC) ve "Yeni Başlayan" kategorileri
+      if ($r['status'] === ScoringRules::NOT_CLASSIFIED
+        || ScoringRules::isUnscoredCategory($r['category_name'] ?? (string)$r['category_code'])) {
+        continue;
+      }
 
       $eventId = (int)$r['event_id'];
       $stage = (int)$r['stage_no'];
@@ -189,7 +201,12 @@ final class ResultController
       }
       unset($e);
 
-      $out[] = ['code' => $cat['code'], 'name' => $cat['name'], 'entries' => $entries];
+      $out[] = [
+        'code'    => $cat['code'],
+        'name'    => $cat['name'],
+        'scored'  => $cat['scored'] ?? true,
+        'entries' => $entries,
+      ];
     }
     return $out;
   }

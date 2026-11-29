@@ -16,21 +16,36 @@ function seasonLabel(start: number) {
   return `${start}–${start + 1}`;
 }
 
+/** Yarışın (o günün) puan tablosu; kategori verilirse o kategori seçili açılır. */
+function raceHref(r: SeasonRace, categoryCode?: string) {
+  const p = new URLSearchParams({ gun: String(r.stage_no) });
+  if (categoryCode) p.set("kategori", categoryCode);
+  return `/sonuclar/${r.event_id}?${p}`;
+}
+const FROM_SEASON = { from: "season" } as const;
+
 /** Sütun başlıklarının açıklaması: 1 → yarış adı + tarih. */
 function RaceLegend({ races }: { races: SeasonRace[] }) {
   return (
     <Card className="p-4">
-      <p className="mb-2 text-sm font-medium">Yarışlar</p>
+      <p className="mb-2 text-sm font-medium">
+        Yarışlar{" "}
+        <span className="font-normal text-muted-foreground">— puan tablosunu açmak için tıklayın</span>
+      </p>
       <ol className="grid gap-x-6 gap-y-1 text-sm text-muted-foreground sm:grid-cols-2">
         {races.map((r, i) => (
           <li key={r.key} className="flex gap-2">
             <span className="w-5 shrink-0 text-right font-semibold text-foreground">
               {i + 1}
             </span>
-            <span>
-              {r.label}{" "}
+            <Link
+              to={raceHref(r)}
+              state={FROM_SEASON}
+              className="hover:text-primary hover:underline"
+            >
+              <span className="text-foreground">{r.label}</span>{" "}
               <span className="whitespace-nowrap">· {formatDateTR(r.date)}</span>
-            </span>
+            </Link>
           </li>
         ))}
       </ol>
@@ -150,12 +165,15 @@ export default function SezonPuanTablosu() {
                             Sporcu
                           </th>
                           {data.races.map((r, i) => (
-                            <th
-                              key={r.key}
-                              title={`${r.label} · ${formatDateTR(r.date)}`}
-                              className="w-12 px-2 py-2 text-right"
-                            >
-                              {i + 1}
+                            <th key={r.key} className="w-12 px-2 py-2 text-right">
+                              <Link
+                                to={raceHref(r, c.code)}
+                                state={FROM_SEASON}
+                                title={`${r.label} · ${formatDateTR(r.date)} — puan tablosunu aç`}
+                                className="inline-block min-w-6 rounded px-1 text-primary underline-offset-2 hover:underline"
+                              >
+                                {i + 1}
+                              </Link>
                             </th>
                           ))}
                           <th className="w-16 px-3 py-2 text-right">Toplam</th>

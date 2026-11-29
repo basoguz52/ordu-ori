@@ -26,6 +26,7 @@ class ResultImportService
     private const COL_CHIP       = 3;
     private const COL_LAST       = 5;
     private const COL_FIRST      = 6;
+    private const COL_NC         = 10; // "td" (tasnif dışı): X
     private const COL_TIME       = 13;
     private const COL_CLASSIFIER = 14;
     private const COL_CLUB_A     = 19; // "Ktg.adı" (kısa ad)
@@ -53,7 +54,8 @@ class ResultImportService
     /**
      * @return array<int, array{
      *   first_name:string, last_name:string, club_name:string, category_code:string,
-     *   category_name:string, time_sec:?int, status:string, chip:?string, rented:bool, tc:?string
+     *   category_name:string, time_sec:?int, status:string, chip:?string, rented:bool, tc:?string,
+     *   not_classified:bool
      * }>
      * @throws ApiException
      */
@@ -96,7 +98,12 @@ class ResultImportService
             $status = self::STATUS_BY_CLASSIFIER[$classifier] ?? 'NC';
             $time = self::parseTime($c[self::COL_TIME] ?? '');
             if ($status === 'OK' && ($time === null || $time <= 0)) {
-                $status = 'NC'; // süresiz "OK" satırı puanlanamaz
+                $status = ScoringRules::NOT_CLASSIFIED; // süresiz "OK" satırı puanlanamaz
+            }
+            // Tasnif dışı yarışan: süresi listelenir ama puan/sıra almaz (OK değilse kendi durumu kalır)
+            $nc = strtoupper($c[self::COL_NC] ?? '') === 'X';
+            if ($nc && $status === 'OK') {
+                $status = ScoringRules::NOT_CLASSIFIED;
             }
 
             $tc = null;
@@ -120,6 +127,7 @@ class ResultImportService
                 'chip'          => $chip !== '' ? $chip : null,
                 'rented'        => strtoupper($c[self::COL_RENTED] ?? '') === 'X',
                 'tc'            => $tc,
+                'not_classified' => $nc,
             ];
         }
 
@@ -144,12 +152,17 @@ class ResultImportService
     /**
      * Sıra ve puanı kategori bazında hesaplar (satırlara position/points ekler).
      * Eşit süreler aynı sırayı ve aynı puanı alır.
+     * Yalnızca durumu OK olan ve puana dahil kategorideki satırlar sıralanır; birincinin süresi de
+     * bunlar arasından alınır (tasnif dışı = NC, "Yeni Başlayan" kategorisi → sıra yok, 0 puan).
      */
     public static function score(array $rows): array
     {
+        $ranked = static fn(array $r): bool => $r['status'] === 'OK'
+            && !ScoringRules::isUnscoredCategory($r['category_name'] ?? null);
+
         $best = [];
         foreach ($rows as $r) {
-            if ($r['status'] !== 'OK') continue;
+            if (!$ranked($r)) continue;
             $code = $r['category_code'];
             if (!isset($best[$code]) || $r['time_sec'] < $best[$code]) {
                 $best[$code] = $r['time_sec'];
@@ -159,12 +172,12 @@ class ResultImportService
         foreach ($rows as &$r) {
             $r['position'] = null;
             $r['points'] = 0;
-            if ($r['status'] !== 'OK') continue;
+            if (!$ranked($r)) continue;
 
             $r['points'] = (int)round($best[$r['category_code']] * 1000 / $r['time_sec']);
             $faster = 0;
             foreach ($rows as $o) {
-                if ($o['status'] === 'OK'
+                if ($ranked($o)
                     && $o['category_code'] === $r['category_code']
                     && $o['time_sec'] < $r['time_sec']) {
                     $faster++;

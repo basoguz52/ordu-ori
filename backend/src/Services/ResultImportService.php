@@ -26,6 +26,7 @@ class ResultImportService
     private const COL_CHIP       = 3;
     private const COL_LAST       = 5;
     private const COL_FIRST      = 6;
+    private const COL_NC         = 10; // "td" (tasnif dışı): X
     private const COL_TIME       = 13;
     private const COL_CLASSIFIER = 14;
     private const COL_CLUB_A     = 19; // "Ktg.adı" (kısa ad)
@@ -53,7 +54,8 @@ class ResultImportService
     /**
      * @return array<int, array{
      *   first_name:string, last_name:string, club_name:string, category_code:string,
-     *   category_name:string, time_sec:?int, status:string, chip:?string, rented:bool, tc:?string
+     *   category_name:string, time_sec:?int, status:string, chip:?string, rented:bool, tc:?string,
+     *   not_classified:bool
      * }>
      * @throws ApiException
      */
@@ -93,10 +95,15 @@ class ResultImportService
             if (($last === '' && $first === '') || $code === '') continue;
 
             $classifier = $c[self::COL_CLASSIFIER] ?? '';
-            $status = self::STATUS_BY_CLASSIFIER[$classifier] ?? 'NC';
+            $status = self::STATUS_BY_CLASSIFIER[$classifier] ?? 'NC'; // NC = sıralama dışı
             $time = self::parseTime($c[self::COL_TIME] ?? '');
             if ($status === 'OK' && ($time === null || $time <= 0)) {
-                $status = 'NC'; // süresiz "OK" satırı puanlanamaz
+                $status = 'NC'; // süresiz "OK" satırı puanlanamaz (sıralama dışı)
+            }
+            // Tasnif dışı yarışan: süresi listelenir ama puan/sıra almaz (OK değilse kendi durumu kalır)
+            $nc = strtoupper($c[self::COL_NC] ?? '') === 'X';
+            if ($nc && $status === 'OK') {
+                $status = ScoringRules::NOT_CLASSIFIED;
             }
 
             $tc = null;
@@ -114,12 +121,13 @@ class ResultImportService
                 'last_name'     => $last,
                 'club_name'     => trim(($c[self::COL_CLUB_A] ?? '') . ' ' . ($c[self::COL_CLUB_B] ?? '')),
                 'category_code' => $code,
-                'category_name' => $c[self::COL_CAT_NAME] ?? $code,
+                'category_name' => ($c[self::COL_CAT_NAME] ?? '') !== '' ? $c[self::COL_CAT_NAME] : $code,
                 'time_sec'      => $time,
                 'status'        => $status,
                 'chip'          => $chip !== '' ? $chip : null,
                 'rented'        => strtoupper($c[self::COL_RENTED] ?? '') === 'X',
                 'tc'            => $tc,
+                'not_classified' => $nc,
             ];
         }
 
@@ -144,12 +152,17 @@ class ResultImportService
     /**
      * Sıra ve puanı kategori bazında hesaplar (satırlara position/points ekler).
      * Eşit süreler aynı sırayı ve aynı puanı alır.
+     * Yalnızca durumu OK olan ve puana dahil kategorideki satırlar sıralanır; birincinin süresi de
+     * bunlar arasından alınır (tasnif dışı = TD, "Yeni Başlayan" kategorisi → sıra yok, 0 puan).
      */
     public static function score(array $rows): array
     {
+        $ranked = static fn(array $r): bool => $r['status'] === 'OK'
+            && !ScoringRules::isUnscoredCategory($r['category_name'] ?? null);
+
         $best = [];
         foreach ($rows as $r) {
-            if ($r['status'] !== 'OK') continue;
+            if (!$ranked($r)) continue;
             $code = $r['category_code'];
             if (!isset($best[$code]) || $r['time_sec'] < $best[$code]) {
                 $best[$code] = $r['time_sec'];
@@ -159,12 +172,12 @@ class ResultImportService
         foreach ($rows as &$r) {
             $r['position'] = null;
             $r['points'] = 0;
-            if ($r['status'] !== 'OK') continue;
+            if (!$ranked($r)) continue;
 
             $r['points'] = (int)round($best[$r['category_code']] * 1000 / $r['time_sec']);
             $faster = 0;
             foreach ($rows as $o) {
-                if ($o['status'] === 'OK'
+                if ($ranked($o)
                     && $o['category_code'] === $r['category_code']
                     && $o['time_sec'] < $r['time_sec']) {
                     $faster++;
@@ -233,9 +246,9 @@ class ResultImportService
 
             $ins = $pdo->prepare("
                 INSERT INTO event_results
-                  (event_id, stage_no, athlete_id, category_id, category_code, first_name, last_name,
-                   club_name, time_ms, status, position, points, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+                  (event_id, stage_no, athlete_id, category_id, category_code, category_name, first_name,
+                   last_name, club_name, time_ms, status, position, points, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
             ");
             foreach ($rows as $r) {
                 $ins->execute([
@@ -244,6 +257,7 @@ class ResultImportService
                     $r['athlete_id'],
                     $categoryIds[$r['category_code']] ?? null,
                     $r['category_code'],
+                    mb_substr($r['category_name'], 0, 190),
                     $r['first_name'],
                     $r['last_name'],
                     $r['club_name'],

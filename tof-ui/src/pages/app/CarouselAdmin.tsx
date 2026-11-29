@@ -98,6 +98,10 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           )}
           <div className="space-y-1.5">
             <Label htmlFor="image">Görsel (JPG, PNG, WEBP — maks. 5MB)</Label>
+            <p className="text-xs text-muted-foreground">
+              Önerilen: <strong>2400 × 1050 px</strong> (16:7 oran), JPG veya WEBP, 500 KB civarı.
+              Önemli yazı/logo ortada kalsın; farklı ekranlarda kenarlar biraz kırpılabilir.
+            </p>
             <Input
               id="image"
               type="file"

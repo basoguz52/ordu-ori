@@ -220,7 +220,10 @@ function PostEditor({
         <div className="mt-6 space-y-6 border-t pt-6">
           {/* Kapak */}
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Kapak Görseli</h3>
+            <h3 className="mb-1 text-sm font-semibold">Kapak Görseli</h3>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Önerilen: 1600 × 900 px (16:9 oran), JPG veya WEBP, 300 KB civarı.
+            </p>
             <div className="flex flex-wrap items-center gap-3">
               {coverUrl ? (
                 <img

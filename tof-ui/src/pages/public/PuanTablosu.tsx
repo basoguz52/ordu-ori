@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Search, Trophy } from "lucide-react";
 import { useEvent } from "@/api/events";
 import {
@@ -8,6 +8,7 @@ import {
   STATUS_LABEL,
   type ScoreCategory,
   type ScoreEntry,
+  type StageResult,
 } from "@/api/scores";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -32,9 +33,13 @@ function rankCell(rank: number | null) {
   );
 }
 
-/** Bir günün satırları: önce sıralılar (sıra/süre), sonra OK dışı durumlar. */
+/** Bir günün satırları: önce sıralılar, sonra süresi olanlar (süreye göre), sonra diğer durumlar. */
 function stageRows(entries: ScoreEntry[], stage: number) {
   const key = String(stage);
+  const timeOf = (e: ScoreEntry) => {
+    const r = e.results[key];
+    return (r.status === "OK" || r.status === "TD") && r.time_sec !== null ? r.time_sec : null;
+  };
   return entries
     .filter((e) => e.results[key])
     .sort((a, b) => {
@@ -43,13 +48,33 @@ function stageRows(entries: ScoreEntry[], stage: number) {
       if (ra.position !== null && rb.position !== null) return ra.position - rb.position;
       if (ra.position !== null) return -1;
       if (rb.position !== null) return 1;
+      const ta = timeOf(a);
+      const tb = timeOf(b);
+      if (ta !== null && tb !== null && ta !== tb) return ta - tb;
+      if (ta !== null && tb === null) return -1;
+      if (ta === null && tb !== null) return 1;
       return a.name.localeCompare(b.name, "tr");
     });
+}
+
+/** Süre hücresi: OK → süre; tasnif dışı → süre + etiket; diğer durumlar → etiket. */
+function TimeCell({ r }: { r: StageResult }) {
+  if (r.status === "OK") return <>{formatRaceTime(r.time_sec)}</>;
+  if (r.status === "TD" && r.time_sec !== null) {
+    return (
+      <span className="inline-flex flex-col items-end leading-tight">
+        <span>{formatRaceTime(r.time_sec)}</span>
+        <span className="text-xs text-muted-foreground">{STATUS_LABEL.TD}</span>
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground">{STATUS_LABEL[r.status]}</span>;
 }
 
 function StageTable({ category, stage }: { category: ScoreCategory; stage: number }) {
   const rows = stageRows(category.entries, stage);
   const key = String(stage);
+  const scored = category.scored !== false;
   if (rows.length === 0) {
     return <p className="px-4 py-3 text-sm text-muted-foreground">Bu gün sonuç yok.</p>;
   }
@@ -57,10 +82,10 @@ function StageTable({ category, stage }: { category: ScoreCategory; stage: numbe
     <table className="w-full text-sm">
       <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
         <tr>
-          <th className="w-12 px-3 py-2 text-center">Sıra</th>
+          {scored && <th className="w-12 px-3 py-2 text-center">Sıra</th>}
           <th className="px-3 py-2">Sporcu</th>
           <th className="px-3 py-2 text-right">Süre</th>
-          <th className="w-16 px-3 py-2 text-right">Puan</th>
+          {scored && <th className="w-16 px-3 py-2 text-right">Puan</th>}
         </tr>
       </thead>
       <tbody>
@@ -68,19 +93,19 @@ function StageTable({ category, stage }: { category: ScoreCategory; stage: numbe
           const r = e.results[key];
           return (
             <tr key={i} className="border-b last:border-0">
-              <td className="px-3 py-2 text-center">{rankCell(r.position)}</td>
+              {scored && <td className="px-3 py-2 text-center">{rankCell(r.position)}</td>}
               <td className="px-3 py-2">
                 <p className="font-medium">{e.name}</p>
                 <p className="text-xs text-muted-foreground">{e.club_name}</p>
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
-                {r.status === "OK" ? (
-                  formatRaceTime(r.time_sec)
-                ) : (
-                  <span className="text-muted-foreground">{STATUS_LABEL[r.status]}</span>
-                )}
+                <TimeCell r={r} />
               </td>
-              <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.points}</td>
+              {scored && (
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                  {r.status === "OK" ? r.points : <span className="text-muted-foreground">–</span>}
+                </td>
+              )}
             </tr>
           );
         })}
@@ -90,24 +115,25 @@ function StageTable({ category, stage }: { category: ScoreCategory; stage: numbe
 }
 
 function TotalTable({ category, stages }: { category: ScoreCategory; stages: number[] }) {
+  const scored = category.scored !== false;
   return (
     <table className="w-full text-sm">
       <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
         <tr>
-          <th className="w-12 px-3 py-2 text-center">Sıra</th>
+          {scored && <th className="w-12 px-3 py-2 text-center">Sıra</th>}
           <th className="px-3 py-2">Sporcu</th>
           {stages.map((s) => (
             <th key={s} className="w-14 px-2 py-2 text-right">
               {s}. Gün
             </th>
           ))}
-          <th className="w-16 px-3 py-2 text-right">Toplam</th>
+          {scored && <th className="w-16 px-3 py-2 text-right">Toplam</th>}
         </tr>
       </thead>
       <tbody>
         {category.entries.map((e, i) => (
           <tr key={i} className="border-b last:border-0">
-            <td className="px-3 py-2 text-center">{rankCell(e.rank)}</td>
+            {scored && <td className="px-3 py-2 text-center">{rankCell(e.rank)}</td>}
             <td className="px-3 py-2">
               <p className="font-medium">{e.name}</p>
               <p className="text-xs text-muted-foreground">{e.club_name}</p>
@@ -116,11 +142,21 @@ function TotalTable({ category, stages }: { category: ScoreCategory; stages: num
               const r = e.results[String(s)];
               return (
                 <td key={s} className="px-2 py-2 text-right tabular-nums text-muted-foreground">
-                  {r ? (r.status === "OK" ? r.points : r.status) : "–"}
+                  {!r ? (
+                    "–"
+                  ) : !scored ? (
+                    <TimeCell r={r} />
+                  ) : r.status === "OK" ? (
+                    r.points
+                  ) : (
+                    <span title={STATUS_LABEL[r.status]}>{r.status}</span>
+                  )}
                 </td>
               );
             })}
-            <td className="px-3 py-2 text-right font-semibold tabular-nums">{e.total}</td>
+            {scored && (
+              <td className="px-3 py-2 text-right font-semibold tabular-nums">{e.total}</td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -134,10 +170,22 @@ export default function PuanTablosu() {
   usePageTitle(event?.name ? `${event.name} — Puan Tablosu` : null);
   const { data, isLoading, isError } = useEventScores(id);
 
+  // Sezon tablosundan gelinirse: ?gun=2&kategori=H21 ile o gün ve kategori açık başlar.
+  const [params] = useSearchParams();
+  const fromSeason = (useLocation().state as { from?: string } | null)?.from === "season";
+  const gunParam = Number(params.get("gun"));
+  const initialStage =
+    data && Number.isInteger(gunParam) && data.stages.includes(gunParam) ? gunParam : null;
+  const kategoriParam = params.get("kategori") ?? "";
+
   const multiDay = (data?.stages.length ?? 0) > 1;
   const [view, setView] = useState<View | null>(null);
-  const activeView: View = view ?? (multiDay ? "total" : (data?.stages[0] ?? 1));
-  const [category, setCategory] = useState("");
+  const activeView: View =
+    view ?? initialStage ?? (multiDay ? "total" : (data?.stages[0] ?? 1));
+  const [pickedCategory, setCategory] = useState<string | null>(null);
+  const category =
+    pickedCategory ??
+    (data?.categories.some((c) => c.code === kategoriParam) ? kategoriParam : "");
   const [q, setQ] = useState("");
 
   const categories = useMemo(() => {
@@ -176,9 +224,15 @@ export default function PuanTablosu() {
             : undefined
         }
         actions={
-          <Link to="/sonuclar" className={cn(buttonVariants({ variant: "outline" }))}>
-            <ArrowLeft /> Sonuçlar
-          </Link>
+          fromSeason ? (
+            <Link to="/sonuclar/sezon" className={cn(buttonVariants({ variant: "outline" }))}>
+              <ArrowLeft /> Sezon Tablosu
+            </Link>
+          ) : (
+            <Link to="/sonuclar" className={cn(buttonVariants({ variant: "outline" }))}>
+              <ArrowLeft /> Sonuçlar
+            </Link>
+          )
         }
       />
 
@@ -243,9 +297,11 @@ export default function PuanTablosu() {
             <div className="space-y-4">
               {categories.map((c) => (
                 <Card key={c.code} className="overflow-hidden">
-                  <div className="flex items-baseline justify-between border-b px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3 border-b px-4 py-3">
                     <h2 className="font-semibold">{c.name}</h2>
-                    <span className="text-xs text-muted-foreground">{c.code}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {c.scored === false ? "Puana dahil değil" : c.code}
+                    </span>
                   </div>
                   <div className="overflow-x-auto">
                     {activeView === "total" ? (

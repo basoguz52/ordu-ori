@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\ResultImportService;
+use App\Services\ScoringRules;
 use App\Support\ApiException;
 
 /**
@@ -27,7 +28,7 @@ final class ResultController
 
     $st = $pdo->prepare("
       SELECT r.stage_no, r.athlete_id, r.category_code, r.first_name, r.last_name, r.club_name,
-             r.time_ms, r.status, r.position, r.points,
+             r.time_ms, r.status, r.position, r.points, r.category_name AS csv_category_name,
              c.id AS category_order, c.name AS category_name
       FROM event_results r
       LEFT JOIN categories c ON c.id = r.category_id
@@ -46,11 +47,15 @@ final class ResultController
       if (!isset($cats[$code])) {
         $cats[$code] = [
           'code'    => $code,
-          'name'    => $r['category_name'] ?? $code,
+          'name'    => $r['category_name'] ?? $r['csv_category_name'] ?? $code,
           'order'   => $r['category_order'] !== null ? (int)$r['category_order'] : PHP_INT_MAX,
+          // "Yeni Başlayan": listelenir ama puan/sıra yok (eski içe aktarmalarda saklı puan da gizlenir).
+          // Sitedeki ad ve CSV'deki ad birlikte bakılır: kod sitede kayıtlı olmasa da tanınsın.
+          'scored'  => !ScoringRules::isUnscoredCategory($r['category_name'], $r['csv_category_name']),
           'entries' => [],
         ];
       }
+      $scored = $cats[$code]['scored'];
 
       // Aynı kişiyi günler arasında birleştir: eşleşmişse sporcu id'si, değilse ad.
       $name = trim($r['first_name'] . ' ' . $r['last_name']);
@@ -61,12 +66,13 @@ final class ResultController
       $entry = &$cats[$code]['entries'][$key];
       $entry ??= ['name' => $name, 'club_name' => $r['club_name'], 'total' => 0, 'results' => []];
       $entry['club_name'] = $r['club_name']; // en son günün kulübü
-      $entry['total'] += (int)$r['points'];
+      $points = $scored ? (int)$r['points'] : 0;
+      $entry['total'] += $points;
       $entry['results'][(string)$stage] = [
         'time_sec' => $r['time_ms'] !== null ? intdiv((int)$r['time_ms'], 1000) : null,
         'status'   => $r['status'],
-        'position' => $r['position'] !== null ? (int)$r['position'] : null,
-        'points'   => (int)$r['points'],
+        'position' => $scored && $r['position'] !== null ? (int)$r['position'] : null,
+        'points'   => $points,
       ];
       unset($entry);
     }
@@ -93,7 +99,7 @@ final class ResultController
              COALESCE(e.season_start_year,
                       IF(MONTH(e.start_date) >= 9, YEAR(e.start_date), YEAR(e.start_date) - 1)) AS season,
              r.stage_no, r.athlete_id, r.category_code, r.first_name, r.last_name, r.club_name,
-             r.status, r.points,
+             r.status, r.points, r.category_name AS csv_category_name,
              c.id AS category_order, c.name AS category_name
       FROM event_results r
       JOIN events e ON e.id = r.event_id
@@ -101,6 +107,12 @@ final class ResultController
       WHERE e.counts_for_season = 1 AND r.category_code IS NOT NULL
       ORDER BY e.start_date, e.id, r.stage_no
     ")->fetchAll();
+
+    // Sezon tablosuna girmeyenler: tasnif dışı (TD) ve "Yeni Başlayan" kategorileri.
+    // Yarış-günü sütunları ve "· N. Gün" etiketleri de bunlar çıkarıldıktan sonra hesaplanır.
+    $rows = array_values(array_filter($rows, fn($r) =>
+      $r['status'] !== ScoringRules::NOT_CLASSIFIED
+      && !ScoringRules::isUnscoredCategory($r['category_name'], $r['csv_category_name'])));
 
     $seasons = array_values(array_unique(array_map(fn($r) => (int)$r['season'], $rows)));
     rsort($seasons);
@@ -136,7 +148,7 @@ final class ResultController
       $code = (string)$r['category_code'];
       $cats[$code] ??= [
         'code'    => $code,
-        'name'    => $r['category_name'] ?? $code,
+        'name'    => $r['category_name'] ?? $r['csv_category_name'] ?? $code,
         'order'   => $r['category_order'] !== null ? (int)$r['category_order'] : PHP_INT_MAX,
         'entries' => [],
       ];
@@ -189,7 +201,12 @@ final class ResultController
       }
       unset($e);
 
-      $out[] = ['code' => $cat['code'], 'name' => $cat['name'], 'entries' => $entries];
+      $out[] = [
+        'code'    => $cat['code'],
+        'name'    => $cat['name'],
+        'scored'  => $cat['scored'] ?? true,
+        'entries' => $entries,
+      ];
     }
     return $out;
   }

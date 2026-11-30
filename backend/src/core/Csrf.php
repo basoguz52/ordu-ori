@@ -17,6 +17,7 @@ final class Csrf
   const EXEMPT_PATHS = [
     '/api/login', '/api/register', '/api/contact',
     '/api/auth/forgot-password', '/api/auth/reset-password',
+    '/api/system/migrations', // cookie değil X-Migrate-Token ile doğrulanır (SystemController)
   ];
 
   /** Session token'ını döndür; yoksa üret. */

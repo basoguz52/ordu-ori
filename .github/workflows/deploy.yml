@@ -4,7 +4,8 @@
 # Ayrıntılı anlatım: docs/DEPLOY.md
 #
 # Gerekli repository secret'ları (Settings → Secrets and variables → Actions):
-#   FTP_SERVER, FTP_WEB_USER, FTP_WEB_PASS (kök klasörü public_html), FTP_API_USER, FTP_API_PASS (kök klasörü backend)
+#   FTP_SERVER, FTP_WEB_USER, FTP_WEB_PASS (kök klasörü public_html), FTP_API_USER, FTP_API_PASS (kök klasörü backend),
+#   MIGRATE_TOKEN (sunucudaki backend/.env MIGRATE_TOKEN ile aynı)
 name: Deploy (canlı)
 
 on:
@@ -18,8 +19,8 @@ on:
           - hepsi
           - sadece-backend
           - sadece-frontend
-      sql_uygulandi:
-        description: "Listelenen yeni SQL dosyalarını phpMyAdmin'de çalıştırdım"
+      sql_calistir:
+        description: "Bekleyen SQL'leri canlı veritabanında çalıştır (yeni migration varsa gerekir)"
         type: boolean
         default: false
 
@@ -39,6 +40,7 @@ jobs:
     env:
       DEPLOY_API: ${{ inputs.hedef != 'sadece-frontend' }}
       DEPLOY_WEB: ${{ inputs.hedef != 'sadece-backend' }}
+      SITE_URL: https://orduoryantiring.com.tr
     steps:
       - name: Kodu al
         uses: actions/checkout@v4
@@ -50,20 +52,16 @@ jobs:
           WP: ${{ secrets.FTP_WEB_PASS }}
           AU: ${{ secrets.FTP_API_USER }}
           AP: ${{ secrets.FTP_API_PASS }}
+          MT: ${{ secrets.MIGRATE_TOKEN }}
         run: |
           missing=()
           [[ -n "$S" ]] || missing+=(FTP_SERVER)
           if [[ "$DEPLOY_WEB" == "true" ]]; then [[ -n "$WU" ]] || missing+=(FTP_WEB_USER); [[ -n "$WP" ]] || missing+=(FTP_WEB_PASS); fi
-          if [[ "$DEPLOY_API" == "true" ]]; then [[ -n "$AU" ]] || missing+=(FTP_API_USER); [[ -n "$AP" ]] || missing+=(FTP_API_PASS); fi
+          if [[ "$DEPLOY_API" == "true" ]]; then [[ -n "$AU" ]] || missing+=(FTP_API_USER); [[ -n "$AP" ]] || missing+=(FTP_API_PASS); [[ -n "$MT" ]] || missing+=(MIGRATE_TOKEN); fi
           if (( ${#missing[@]} )); then
             echo "::error::Eksik secret: ${missing[*]} (Settings → Secrets and variables → Actions)"
             exit 1
           fi
-
-      - name: Canlıya uygulanmamış SQL var mı?
-        env:
-          SQL_APPLIED: ${{ inputs.sql_uygulandi }}
-        run: .github/scripts/check-migrations.sh
 
       # ---------- Backend ----------
       - name: PHP 8.3 (canlıyla aynı sürüm)
@@ -128,6 +126,16 @@ jobs:
           local-dir: ./_deploy/api/
           server-dir: ./
           log-level: standard
+
+      # Backend (yeni .sql dosyaları dahil) yüklendikten sonra: canlı DB'ye bekleyen migration var mı?
+      # Varsa ve kutu işaretliyse sunucudaki çalıştırıcı uygular; işaretli değilse ya da hata olursa
+      # burada durulur ve frontend yüklenmez. Ayrıntı: docs/DEPLOY.md, akış: docs/deploy-akisi.svg
+      - name: Veritabanı migration'ları
+        if: env.DEPLOY_API == 'true'
+        env:
+          MIGRATE_TOKEN: ${{ secrets.MIGRATE_TOKEN }}
+          RUN_MIGRATIONS: ${{ inputs.sql_calistir }}
+        run: .github/scripts/migrate.sh
 
       - name: Frontend'i yükle (public_html/)
         if: env.DEPLOY_WEB == 'true'

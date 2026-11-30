@@ -136,3 +136,11 @@ edilebilir. Aynı paketi yerelde üretmek için:
 `.env`, nokta ile başlayanlar — CI/CD'nin kayıt dosyası dahil) web'e kapatır, olmayan `assets/`
 dosyasına 404 döner, güvenlik başlıklarını ekler. Sunucudaki `public_html/.htaccess`'i bununla
 güncellerken en alttaki cPanel PHP bloğunu olduğu gibi bırakın. İş akışı bu dosyaya dokunmaz.
+
+---
+
+## Taslak: otomatik migration akışı (henüz uygulanmadı)
+
+Önerilen sonraki adım: veritabanı kendi sürümünü `schema_migrations` tablosunda tutar, iş akışı
+token korumalı `/api/system/migrations` uç noktasıyla bekleyen SQL'leri görür ve kullanıcı onayıyla
+çalıştırır. Akış: [`deploy-akisi.svg`](deploy-akisi.svg)

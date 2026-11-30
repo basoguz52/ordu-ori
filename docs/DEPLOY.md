@@ -58,32 +58,39 @@ olduğu gibi kalır:
 3. Sağda **Run workflow** düğmesi → açılan kutuda:
    - **Use workflow from:** `main` (değiştirmeyin)
    - **Ne yüklensin?** `hepsi` (ya da yalnızca `sadece-backend` / `sadece-frontend`)
-   - **"Listelenen yeni SQL dosyalarını phpMyAdmin'de çalıştırdım"** — yalnızca SQL'leri
-     gerçekten çalıştırdıysanız işaretleyin (aşağıya bakın)
+   - **"Bekleyen SQL'leri canlı veritabanında çalıştır"** — yalnızca PR'da yeni bir SQL dosyası
+     varsa işaretleyin (aşağıya bakın)
 4. Yeşil **Run workflow**. Çalışma listede belirir; tıklayıp adımları canlı izleyebilirsiniz.
 5. Yeşil tik ✅ → bitti. Kırmızı çarpı ❌ → hangi adımda durduğu ve nedeni orada yazar.
 6. Siteyi kontrol edin: ana sayfa, giriş, bir puan tablosu, canlı sonuçlar.
 
 ---
 
-## SQL (migration) kuralı
+## SQL (migration) — artık iş akışı çalıştırıyor
 
-Veritabanı değişiklikleri hâlâ **elle** yapılır (phpMyAdmin) — otomatik SQL çalıştırmak paylaşımlı
-hostingte riskli. İş akışı sadece unutmanızı engeller:
+Akış görseli: [`deploy-akisi.svg`](deploy-akisi.svg)
 
-- `backend/database/migrations/APPLIED` dosyası = canlıda çalıştırılmış **son** SQL numarası
-  (şu an `014`).
-- Repoda bundan büyük numaralı bir `NNN_*.sql` varsa deploy **durur** ve listesini verir.
-  Sebep: yeni PHP kodu yeni tablo/kolonu bekler; SQL'den önce yüklenirse site hata verir.
+- Canlı veritabanı hangi SQL dosyalarının uygulandığını kendi **`schema_migrations`** tablosunda
+  tutar (bkz. `016_schema_migrations.sql`).
+- Backend yüklendikten sonra iş akışı sunucuya sorar: `GET /api/system/migrations` →
+  "son uygulanan kaç, bekleyen hangileri?"
+- **Bekleyen yoksa** devam eder (normal günlerde hep böyle).
+- **Bekleyen varsa ve kutu kapalıysa** durur, listeyi gösterir — hiçbir SQL çalışmaz.
+- **Bekleyen varsa ve kutu işaretliyse** `POST /api/system/migrations` ile sunucu bekleyen dosyaları
+  numara sırasıyla çalıştırır ve tabloya yazar; tekrar sorup doğrular. Hata olursa durur, frontend
+  yüklenmez; hangi dosyanın kaçıncı komutunda hata olduğu yazar.
 
-Yeni SQL çıktığında sıra:
+**Güvenlik:** Uç nokta yalnızca `X-Migrate-Token` başlığıyla çalışır (sunucuda `backend/.env`
+`MIGRATE_TOKEN`, GitHub'da aynı değerde `MIGRATE_TOKEN` secret'ı). Token tanımlı değilse uç nokta
+kapalıdır (404). İstekte SQL kabul edilmez — yalnızca sunucudaki `backend/database/migrations/NNN_*.sql`
+dosyaları çalışır. Aynı anda iki çalıştırma veritabanı kilidiyle engellenir.
 
-1. phpMyAdmin'de listelenen SQL'leri **numara sırasıyla** çalıştırın.
-2. Deploy'u **"…SQL dosyalarını çalıştırdım"** kutusu işaretli başlatın.
-3. `APPLIED` dosyasını yeni numarayla güncelleyin (GitHub'da dosyayı açıp ✏️ ile düzenleyip
-   kaydetmek yeterli; ya da Claude'a söyleyin). Böylece bir sonraki deploy kutusuz geçer.
+**Yeni SQL yazarken:** dosya `NNN_aciklama.sql` adında, **tekrar çalıştırılabilir** (`IF NOT EXISTS`,
+`IF EXISTS`, `INSERT IGNORE`) ve geriye uyumlu olmalı (yeni kod yüklendikten birkaç saniye sonra
+çalışır). Hata durumunda düzeltip deploy'u tekrar çalıştırmak güvenli olmalı.
 
-> 013 ve 014 canlıya uygulandı (ilk deploy, Kasım 2026).
+**Elle çalıştırma (yedek yol):** SQL'i phpMyAdmin'de çalıştırdıysanız tabloya da işleyin:
+`INSERT IGNORE INTO schema_migrations (number, name) VALUES (17, '017_ornek.sql');`
 
 ---
 
@@ -99,7 +106,8 @@ Yeni SQL çıktığında sıra:
 | `puan@` | `private_uploads/results-inbox` | OE2010 puan CSV'si |
 
 **GitHub Secrets** (repo → Settings → Secrets and variables → Actions):
-`FTP_SERVER`, `FTP_WEB_USER`, `FTP_WEB_PASS`, `FTP_API_USER`, `FTP_API_PASS`.
+`FTP_SERVER`, `FTP_WEB_USER`, `FTP_WEB_PASS`, `FTP_API_USER`, `FTP_API_PASS`, `MIGRATE_TOKEN`
+(son ikisi sunucudaki `backend/.env` `MIGRATE_TOKEN` ile aynı değer).
 Değerler girildikten sonra kimse göremez; iş akışı yalnızca yükleme anında kullanır.
 Bir FTP şifresini cPanel'de değiştirirseniz buradaki secret'ı da güncelleyin.
 
@@ -110,7 +118,11 @@ Bir FTP şifresini cPanel'de değiştirirseniz buradaki secret'ı da güncelleyi
 | Hata | Ne yapmalı |
 |---|---|
 | `Eksik secret: …` | Settings → Secrets'ta adı birebir aynı mı (büyük harf, alt çizgi)? |
-| `Canlıya uygulanmamış SQL var` | Yukarıdaki SQL kuralı |
+| `Bekleyen SQL: …` | PR'da yeni SQL var → deploy'u "Bekleyen SQL'leri çalıştır" işaretli başlatın |
+| `Migration uç noktası kapalı (404)` | Sunucudaki `backend/.env` içinde `MIGRATE_TOKEN` yok ya da 32 karakterden kısa |
+| `MIGRATE_TOKEN eşleşmiyor (403)` | GitHub secret ile `.env` değeri farklı |
+| `schema_migrations tablosu yok` | `016_schema_migrations.sql` phpMyAdmin'de bir kez çalıştırılmalı |
+| `Migration başarısız` | Mesajdaki dosya/komutu düzeltin (PR), deploy'u tekrar çalıştırın |
 | Birim testleri kırmızı | Kod hatası — deploy bilerek yapılmadı. Claude'a logu gösterin. |
 | FTP `530 Login incorrect` | Kullanıcı adı tam haliyle mi (`deploy-web@orduoryantiring.com.tr`)? Şifre doğru mu? |
 | FTP bağlantı/zaman aşımı | `FTP_SERVER` doğru mu? (cPanel → FTP Hesapları → "FTP İstemcisini Yapılandır") |

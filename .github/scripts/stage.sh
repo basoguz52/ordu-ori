@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sunucuya gidecek dosyaları iki klasörde toplar (FTP hesaplarının kök klasörleriyle birebir):
 #   _deploy/web → public_html   (deploy-web hesabı)
-#   _deploy/api → backend       (deploy-api hesabı)
+#   _deploy/api → backend       (deploy-api hesabı; src, public/index.php, vendor, database/migrations)
 #
 # Yalnızca burada olan dosyalar yüklenir/güncellenir. Sunucudaki diğer her şey (.env, uploads/,
 # docs/, api/, favicon.ico, .htaccess, .well-known/, private_uploads/) bu iş akışının dışında kalır.
@@ -32,5 +32,8 @@ fi
 cp -r backend/src "$out/api/src"
 cp backend/public/index.php "$out/api/public/index.php"
 cp -r backend/vendor "$out/api/vendor"
+# Migration dosyaları: sunucudaki çalıştırıcı (/api/system/migrations) yalnızca bunları uygular.
+mkdir -p "$out/api/database/migrations"
+cp backend/database/migrations/[0-9][0-9][0-9]_*.sql "$out/api/database/migrations/"
 
 echo "web: $(find "$out/web" -type f | wc -l) dosya, api: $(find "$out/api" -type f | wc -l) dosya"

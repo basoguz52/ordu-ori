@@ -53,6 +53,7 @@ require __DIR__ . '/../src/controllers/RegistrationController.php';
 require __DIR__ . '/../src/controllers/ResultController.php';
 require __DIR__ . '/../src/controllers/ContactController.php';
 require __DIR__ . '/../src/controllers/SettingsController.php';
+require __DIR__ . '/../src/controllers/SystemController.php';
 
 // 5) Router
 $req = new Request();
@@ -64,6 +65,10 @@ Csrf::verify($req);
 
 // Mail
 $router->add('POST', '/api/contact', fn($req) => ContactController::send($req));
+
+// Deploy (GitHub Actions): migration durumu / çalıştırma — X-Migrate-Token ile, oturumsuz
+$router->add('GET',  '/api/system/migrations', fn($req) => SystemController::migrationStatus($req));
+$router->add('POST', '/api/system/migrations', fn($req) => SystemController::runMigrations($req));
 
 // Auth
 $router->add('POST', '/api/login', fn($req) => AuthController::login($req));

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="860" viewBox="0 0 820 860" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="820" height="860" fill="#ffffff"/>
+
+  <!-- Oklar -->
+  <g stroke="#475569" stroke-width="2" fill="none" marker-end="url(#ok)">
+    <line x1="410" y1="70" x2="410" y2="98"/>
+    <line x1="410" y1="150" x2="410" y2="178"/>
+    <line x1="410" y1="230" x2="410" y2="243"/>
+    <line x1="410" y1="335" x2="410" y2="373"/>
+    <line x1="410" y1="465" x2="410" y2="508"/>
+    <line x1="410" y1="560" x2="410" y2="573"/>
+    <line x1="410" y1="665" x2="410" y2="708"/>
+    <line x1="410" y1="760" x2="410" y2="788"/>
+    <!-- Bekleyen SQL yok → doğrudan frontend -->
+    <polyline points="560,290 720,290 720,735 562,735"/>
+    <!-- Kutu işaretli değil → DUR -->
+    <line x1="260" y1="420" x2="212" y2="420"/>
+    <!-- Hata → DUR -->
+    <line x1="260" y1="620" x2="212" y2="620"/>
+  </g>
+
+  <!-- Etiketler -->
+  <g font-size="14" font-weight="600">
+    <text x="420" y="358" fill="#15803d">Evet</text>
+    <text x="420" y="490" fill="#15803d">Evet</text>
+    <text x="420" y="690" fill="#15803d">Evet</text>
+    <text x="600" y="282" fill="#b91c1c">Hayır</text>
+    <text x="218" y="410" fill="#b91c1c">Hayır</text>
+    <text x="218" y="610" fill="#b91c1c">Hayır</text>
+  </g>
+
+  <!-- 1. Başlat -->
+  <rect x="260" y="20" width="300" height="50" rx="25" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="410" y="50" text-anchor="middle" font-weight="600">Sen: Run workflow</text>
+
+  <!-- 2. Test + build -->
+  <rect x="260" y="100" width="300" height="50" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text x="410" y="130" text-anchor="middle">Test + build</text>
+
+  <!-- 3. Backend yükle -->
+  <rect x="260" y="180" width="300" height="50" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text x="410" y="203" text-anchor="middle">Backend'i yükle</text>
+  <text x="410" y="221" text-anchor="middle" font-size="13" fill="#475569">(kod + yeni .sql dosyaları)</text>
+
+  <!-- 4. Bekleyen SQL var mı? -->
+  <polygon points="410,245 560,290 410,335 260,290" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="410" y="285" text-anchor="middle">GET /migrations</text>
+  <text x="410" y="303" text-anchor="middle" font-weight="600">Bekleyen SQL var mı?</text>
+
+  <!-- 5. Kutu işaretli mi? -->
+  <polygon points="410,375 560,420 410,465 260,420" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="410" y="415" text-anchor="middle">"SQL çalıştır"</text>
+  <text x="410" y="433" text-anchor="middle" font-weight="600">kutusu işaretli mi?</text>
+
+  <!-- 6. Migration çalıştır -->
+  <rect x="260" y="510" width="300" height="50" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <text x="410" y="533" text-anchor="middle">POST /migrations</text>
+  <text x="410" y="551" text-anchor="middle" font-size="13" fill="#475569">(bekleyen SQL'ler sırayla çalışır)</text>
+
+  <!-- 7. Başarılı mı? -->
+  <polygon points="410,575 560,620 410,665 260,620" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+  <text x="410" y="625" text-anchor="middle" font-weight="600">Başarılı mı?</text>
+
+  <!-- 8. Frontend yükle -->
+  <rect x="260" y="710" width="300" height="50" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text x="410" y="740" text-anchor="middle">Frontend'i yükle</text>
+
+  <!-- 9. Bitti -->
+  <rect x="260" y="790" width="300" height="50" rx="25" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="410" y="820" text-anchor="middle" font-weight="600">Bitti ✅</text>
+
+  <!-- DUR kutuları -->
+  <rect x="20" y="385" width="190" height="70" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+  <text x="115" y="412" text-anchor="middle" font-weight="600" fill="#b91c1c">DUR ⛔</text>
+  <text x="115" y="432" text-anchor="middle" font-size="13">Bekleyen SQL'ler listelenir,</text>
+  <text x="115" y="448" text-anchor="middle" font-size="13">hiçbir şey çalıştırılmaz</text>
+
+  <rect x="20" y="585" width="190" height="70" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+  <text x="115" y="612" text-anchor="middle" font-weight="600" fill="#b91c1c">DUR ⛔</text>
+  <text x="115" y="632" text-anchor="middle" font-size="13">Hata gösterilir,</text>
+  <text x="115" y="648" text-anchor="middle" font-size="13">frontend yüklenmez</text>
+</svg>

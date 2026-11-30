@@ -13,11 +13,13 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
   Deploy **GitHub Actions** ile (`.github/workflows/deploy.yml`, elle tetiklenir; ayrıntı `docs/DEPLOY.md`):
   test → `composer install --no-dev` → frontend build → FTPS ile yalnızca değişen dosyalar
   (`deploy-api@` → `backend/`, `deploy-web@` → `public_html/`). Deploy'u kullanıcı başlatır.
-- **Migration'lar phpMyAdmin'den elle** çalıştırılır. Her yeni SQL **tekrar çalıştırılabilir**
-  yazılır (`ADD COLUMN IF NOT EXISTS`, `DROP ... IF EXISTS`, `CREATE TABLE IF NOT EXISTS`) ve
-  yerelde en az iki kez üst üste çalıştırılarak doğrulanır.
-- **Migration kuralı:** `backend/database/migrations/APPLIED` = canlıya uygulanmış son numara. Ondan
-  büyük SQL varsa deploy durur; kullanıcı SQL'i çalıştırınca `APPLIED` güncellenir.
+- **Migration'ları deploy iş akışı çalıştırır** (016'dan itibaren): canlı DB kendi kaydını
+  `schema_migrations` tablosunda tutar; backend yüklendikten sonra `.github/scripts/migrate.sh`
+  token korumalı `/api/system/migrations` uç noktasına sorar, bekleyen varsa kullanıcı "Bekleyen SQL'leri
+  çalıştır" kutusunu işaretlediyse sunucudaki dosyaları sırayla uygular (`App\Services\MigrationRunner`;
+  istekte SQL alınmaz). Her yeni SQL **tekrar çalıştırılabilir** ve geriye uyumlu yazılır
+  (`ADD COLUMN IF NOT EXISTS`, `DROP ... IF EXISTS`, `CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE`) ve
+  yerelde en az iki kez üst üste çalıştırılarak doğrulanır. phpMyAdmin artık yalnızca yedek yol.
 - Prod: PHP 8.3, MariaDB 10.6. Yerel Docker da bununla eşleşir.
 
 ## Yapı
@@ -41,9 +43,11 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 ## Deploy akışı
 
 1. Değişiklik PR ile `main`'e merge edilir.
-2. Yeni SQL varsa kullanıcı phpMyAdmin'de çalıştırır.
-3. Kullanıcı GitHub → Actions → "Deploy (canlı)" → Run workflow (SQL çalıştırdıysa kutuyu işaretler).
-4. CI/CD **yalnızca** `backend/{src,public/index.php,vendor}` ve `public_html/{index.html,assets}` yükler.
+2. Kullanıcı GitHub → Actions → "Deploy (canlı)" → Run workflow (PR'da yeni SQL varsa "Bekleyen SQL'leri
+   çalıştır" kutusunu işaretler). Akış: `docs/deploy-akisi.svg`.
+3. Sıra: test → build → backend yükle → migration kontrol/çalıştır → frontend yükle.
+4. CI/CD **yalnızca** `backend/{src,public/index.php,vendor,database/migrations}` ve
+   `public_html/{index.html,assets}` yükler.
    `.env`, `uploads/`, `private_uploads/`, `public_html/{api,docs,.htaccess,favicon.ico}` dokunulmaz.
    Sunucu yapısı: `/home/orduory1/{backend,public_html,private_uploads}`; FTP: `yaris@` → `public_html/uploads`,
    `puan@` → `private_uploads/results-inbox`. Kök `.htaccess` önerisi: `backend/reference/prod/htaccess-root.txt`.
@@ -90,7 +94,8 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 Tamamlandı ve canlıda: tüm backend modülleri (Auth, kulüp/kategori, sporcu, yarış + dosyalar/SKB,
 kayıt, iletişim, CMS, kurumsal, hakem, admin), yeni frontend, CSRF, CORS whitelist, `.env`,
 puanlı sonuçlar (migration 011), sezon puan tablosu (migration 012). Canlıya uygulanmış son
-migration: **014** (`APPLIED`; 013 giriş güvenliği, 014 sonuç kategori adı/status varchar).
+migration: **015** (fotoğraf/harita). 016 (`schema_migrations`) son kez elle çalıştırılacak; sonrası
+iş akışıyla.
 
 Kalan işler:
 1. **SMTP şifre rotasyonu** (kullanıcı) — eski şifre repoda düz metin durmuştu.

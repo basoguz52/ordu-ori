@@ -18,7 +18,7 @@ import {
   LIVE_RESULTS_URL,
   type ResultProbe,
 } from "@/api/results";
-import { groupBySeason } from "@/lib/season";
+import { groupBySeason, isResultsCandidate } from "@/lib/season";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -140,26 +140,32 @@ export default function Sonuclar() {
   const [q, setQ] = useState("");
 
   const keys = useMemo(
-    () => (data ?? []).map((e) => e.folder_key).filter((k): k is string => !!k),
+    () =>
+      (data ?? [])
+        .filter((e) => isResultsCandidate(e))
+        .map((e) => e.folder_key)
+        .filter((k): k is string => !!k),
     [data],
   );
   const { data: probes } = useResultProbes(keys);
 
-  // Sezona göre grupla (yeni sezon üstte); grup içinde devam eden/yaklaşan
-  // yarışlar üstte, geçmişler yeniden eskiye.
+  // Yalnızca başlamış yarışlar (gelecektekinin sonucu olmaz). Sezona göre grupla (yeni sezon
+  // üstte); grup içinde devam eden yarış üstte, sonra en yeni biten en üstte.
   const groups = useMemo(() => {
     if (!data) return [];
+    const now = new Date();
+    const started = data.filter((e) => isResultsCandidate(e, now));
     const needle = q.trim().toLocaleLowerCase("tr");
     const filtered = needle
-      ? data.filter((e) =>
+      ? started.filter((e) =>
           [e.name, e.location, e.type ?? ""]
             .join(" ")
             .toLocaleLowerCase("tr")
             .includes(needle),
         )
-      : data;
+      : started;
 
-    return groupBySeason(filtered);
+    return groupBySeason(filtered, now, "results");
   }, [data, q]);
 
   return (

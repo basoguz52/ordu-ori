@@ -79,14 +79,44 @@ export function compareEvents(a: EventItem, b: EventItem, now: Date = new Date()
     : a.start_date.localeCompare(b.start_date);
 }
 
+/**
+ * Sonuçlar sayfası sıralaması: devam eden yarış en üstte (canlı sonuç için), sonra geçmiş
+ * yarışlar en yeni en üstte (bitiş tarihine göre). Kayıt durumu sıralamayı etkilemez.
+ */
+export function compareResultEvents(a: EventItem, b: EventItem, now: Date = new Date()): number {
+  const ra = eventPhase(a, now) === "running" ? 0 : 1;
+  const rb = eventPhase(b, now) === "running" ? 0 : 1;
+  if (ra !== rb) return ra - rb;
+  const ea = a.end_date || a.start_date;
+  const eb = b.end_date || b.start_date;
+  return eb.localeCompare(ea) || b.start_date.localeCompare(a.start_date);
+}
+
+/**
+ * Sonuçlar sayfasında gösterilecek yarışlar: başlamış olanlar (devam eden + geçmiş).
+ * Henüz başlamamış yarışın sonucu olamaz; yine de içe aktarılmış puanı varsa gösterilir.
+ */
+export function isResultsCandidate(e: EventItem, now: Date = new Date()): boolean {
+  return eventPhase(e, now) !== "upcoming" || !!e.has_scores;
+}
+
 export interface SeasonGroup {
   key: string;
   label: string;
   items: EventItem[];
 }
 
-/** Yarışları sezona göre gruplar; sezonlar yeni -> eski, içindekiler compareEvents ile. */
-export function groupBySeason(events: EventItem[], now: Date = new Date()): SeasonGroup[] {
+/**
+ * Yarışları sezona göre gruplar; sezonlar yeni -> eski.
+ * İçindekiler: "program" (varsayılan, Yarışmalar/panel) → compareEvents;
+ * "results" (Sonuçlar) → compareResultEvents.
+ */
+export function groupBySeason(
+  events: EventItem[],
+  now: Date = new Date(),
+  mode: "program" | "results" = "program",
+): SeasonGroup[] {
+  const cmp = mode === "results" ? compareResultEvents : compareEvents;
   const byKey = new Map<number, { season: Season; items: EventItem[] }>();
   for (const e of events) {
     const season = eventSeason(e);
@@ -100,6 +130,6 @@ export function groupBySeason(events: EventItem[], now: Date = new Date()): Seas
     .map(([start, g]) => ({
       key: String(start),
       label: seasonLabel(g.season),
-      items: [...g.items].sort((a, b) => compareEvents(a, b, now)),
+      items: [...g.items].sort((a, b) => cmp(a, b, now)),
     }));
 }

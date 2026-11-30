@@ -11,13 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       hedef:
-        description: "Ne yüklensin?"
+        description: "Ne yüklensin? (paket-indir: FTP'ye bağlanmaz, elle yüklemek için zip verir)"
         type: choice
         default: hepsi
         options:
           - hepsi
           - sadece-backend
           - sadece-frontend
+          - paket-indir
       sql_uygulandi:
         description: "Listelenen yeni SQL dosyalarını phpMyAdmin'de çalıştırdım"
         type: boolean
@@ -37,13 +38,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      DEPLOY_API: ${{ inputs.hedef != 'sadece-frontend' }}
-      DEPLOY_WEB: ${{ inputs.hedef != 'sadece-backend' }}
+      DEPLOY_API: ${{ inputs.hedef == 'hepsi' || inputs.hedef == 'sadece-backend' }}
+      DEPLOY_WEB: ${{ inputs.hedef == 'hepsi' || inputs.hedef == 'sadece-frontend' }}
+      PACKAGE_ONLY: ${{ inputs.hedef == 'paket-indir' }}
     steps:
       - name: Kodu al
         uses: actions/checkout@v4
 
       - name: FTP secret'ları tanımlı mı?
+        if: env.PACKAGE_ONLY != 'true'
         env:
           S: ${{ secrets.FTP_SERVER }}
           WU: ${{ secrets.FTP_WEB_USER }}
@@ -108,6 +111,39 @@ jobs:
       - name: Yüklenecek dosyaları hazırla
         run: .github/scripts/stage.sh _deploy
 
+      # ---------- Elle yükleme paketi (hedef: paket-indir) ----------
+      # İlk kurulum ya da çok dosyalı değişiklikte (ör. vendor/) FTP yerine zip'i cPanel'de açmak çok
+      # daha hızlı. Pakete deploy aracının kayıt dosyası da konur: zip açıldıktan sonraki otomatik
+      # deploy sunucuda ne olduğunu bilir ve yalnızca farkları gönderir. Ayrıntı: docs/DEPLOY.md
+      - name: Kayıt dosyalarını üret (.ftp-deploy-sync-state.json)
+        if: env.PACKAGE_ONLY == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/ftpd"
+          npm install --prefix "$RUNNER_TEMP/ftpd" --no-save --no-audit --no-fund @samkirkland/ftp-deploy@1.2.5
+          export NODE_PATH="$RUNNER_TEMP/ftpd/node_modules"
+          node .github/scripts/make-sync-state.cjs _deploy/api
+          node .github/scripts/make-sync-state.cjs _deploy/web
+
+      - name: Backend paketi (backend/ klasöründe açın)
+        if: env.PACKAGE_ONLY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-paketi
+          path: _deploy/api/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Frontend paketi (public_html/ klasöründe açın)
+        if: env.PACKAGE_ONLY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-paketi
+          path: _deploy/web/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
       # Önce backend: yeni frontend yeni API'yi bekleyebilir; tersi genelde sorun çıkarmaz.
       # Araç sunucuda bir durum dosyası (.ftp-deploy-sync-state.json) tutar: yalnızca değişen dosyaları
       # yükler, yalnızca KENDİ önceden yüklediği ve artık olmayan dosyaları siler. Sunucudaki diğer
@@ -146,6 +182,18 @@ jobs:
       - name: Özet
         if: success()
         run: |
+          if [[ "$PACKAGE_ONLY" == "true" ]]; then
+            {
+              echo "### Paketler hazır 📦 (FTP'ye bağlanılmadı)"
+              echo "Bu sayfanın altındaki **Artifacts** bölümünden indirin:"
+              echo "- \`backend-paketi\` → cPanel'de \`backend/\` klasörüne yükleyip orada **Extract**"
+              echo "- \`web-paketi\` → \`public_html/\` klasörüne yükleyip orada **Extract**"
+              echo
+              echo "Açarken var olan dosyaların üzerine yazılmasına izin verin. Zip'i açtıktan sonra silin."
+              echo "Sonraki normal deploy yalnızca farkları gönderir."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           {
             echo "### Deploy tamamlandı ✅"
             echo "- Commit: \`${GITHUB_SHA::7}\`"

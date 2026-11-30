@@ -29,6 +29,7 @@ interface FormState {
   season_start_year: string;
   season_end_year: string;
   counts_for_season: boolean;
+  photos_url: string;
 }
 
 const EMPTY: FormState = {
@@ -44,6 +45,7 @@ const EMPTY: FormState = {
   season_start_year: "",
   season_end_year: "",
   counts_for_season: false,
+  photos_url: "",
 };
 
 /** "YYYY-MM-DD HH:MM:SS" → "YYYY-MM-DDTHH:MM" (datetime-local input). */
@@ -108,6 +110,7 @@ export default function EventForm() {
       season_start_year: event.season_start_year?.toString() ?? "",
       season_end_year: event.season_end_year?.toString() ?? "",
       counts_for_season: !!event.counts_for_season,
+      photos_url: event.photos_url ?? "",
     });
     setLoaded(true);
   }, [isEdit, event, loaded]);
@@ -129,6 +132,8 @@ export default function EventForm() {
       form.registration_start_at > form.registration_end_at
     )
       return "Kayıt başlangıcı, kayıt bitişinden sonra olamaz.";
+    if (form.photos_url.trim() && !/^https?:\/\/\S+$/i.test(form.photos_url.trim()))
+      return "Fotoğraf linki http:// veya https:// ile başlamalı.";
     return null;
   }
 
@@ -152,6 +157,7 @@ export default function EventForm() {
       registration_start_at: form.registration_start_at || null,
       registration_end_at: form.registration_end_at || null,
       counts_for_season: form.counts_for_season ? 1 : 0,
+      photos_url: form.photos_url.trim() || null,
     };
 
     try {
@@ -276,6 +282,23 @@ export default function EventForm() {
                   onChange={(e) => set("description", e.target.value)}
                   rows={3}
                   placeholder="Yarışa dair notlar (isteğe bağlı)…"
+                />
+              </Field>
+            </div>
+
+            <div className="sm:col-span-2">
+              <Field
+                label="Fotoğraf Albümü Linki"
+                htmlFor="photos_url"
+                hint="Google Drive, Google Fotoğraflar, Flickr vb. paylaşım linki. Doluysa Yarışmalar, Sonuçlar ve Puan Tablosu sayfalarında “Fotoğraflar” düğmesi görünür."
+              >
+                <Input
+                  id="photos_url"
+                  type="url"
+                  inputMode="url"
+                  value={form.photos_url}
+                  onChange={(e) => set("photos_url", e.target.value)}
+                  placeholder="https://…"
                 />
               </Field>
             </div>

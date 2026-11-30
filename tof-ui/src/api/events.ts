@@ -20,6 +20,12 @@ export interface EventItem {
   bulletin_url?: string;
   oncikis_url?: string;
   kesincikis_url?: string;
+  /** Fotoğraf albümü linki (Drive/Flickr vb.); boşsa null. */
+  photos_url?: string | null;
+  /** Haritalar PDF'i. Ziyaretçiye yalnızca yarış bittikten sonra gelir; admin her zaman görür. */
+  maps_url?: string;
+  /** Yalnızca admin yanıtında: haritalar şu an ziyaretçilere açık mı? */
+  maps_public?: boolean;
   /** İçe aktarılmış puanlı sonuç (CSV) var mı — yalnızca liste yanıtında. */
   has_scores?: boolean;
 }
@@ -89,9 +95,10 @@ export interface EventInput {
   season_start_year?: number | null;
   season_end_year?: number | null;
   counts_for_season?: number;
+  photos_url?: string | null;
 }
 
-export type EventFileKind = "bulletin" | "oncikis" | "kesincikis";
+export type EventFileKind = "bulletin" | "oncikis" | "kesincikis" | "maps";
 
 function invalidateEvents(qc: ReturnType<typeof useQueryClient>, id?: number | string) {
   qc.invalidateQueries({ queryKey: ["events"] });

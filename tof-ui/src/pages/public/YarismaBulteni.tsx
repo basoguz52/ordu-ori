@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateRangeTR } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { EventMediaLinks, hasEventMedia } from "@/components/events/EventMediaLinks";
 
 function PdfLink({ href, label }: { href?: string; label: string }) {
   if (!href) return null;
@@ -78,11 +79,12 @@ function EventCard({ e, highlight }: { e: EventItem; highlight?: boolean }) {
         )}
       </div>
 
-      {(e.bulletin_url || e.oncikis_url || e.kesincikis_url) && (
+      {(e.bulletin_url || e.oncikis_url || e.kesincikis_url || hasEventMedia(e)) && (
         <div className="flex flex-wrap gap-2">
           <PdfLink href={e.bulletin_url} label="Bülten" />
           <PdfLink href={e.oncikis_url} label="Ön Çıkış" />
           <PdfLink href={e.kesincikis_url} label="Kesin Çıkış" />
+          <EventMediaLinks event={e} />
         </div>
       )}
 

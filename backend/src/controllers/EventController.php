@@ -25,8 +25,11 @@ final class EventController
     'is_registration_open', 'registration_start_at', 'registration_end_at',
     'bulletin_path', 'oncikis_path', 'kesincikis_path',
     'slug', 'folder_key', 'season_start_year', 'season_end_year',
-    'counts_for_season',
+    'counts_for_season', 'photos_url',
   ];
+
+  /** Haritalar ziyaretçilere yarışın bitiş tarihinden sonraki gün (TR saatiyle) açılır. */
+  private const MAPS_TIMEZONE = 'Europe/Istanbul';
 
   // --- Public API: list/get/create/update/delete ---------------------------------
 
@@ -109,6 +112,11 @@ final class EventController
       return;
     }
 
+    $photosUrl = null;
+    if (array_key_exists('photos_url', $b) && !self::parsePhotosUrl($b['photos_url'], $photosUrl)) {
+      return;
+    }
+
     // season computation (season start month = 9)
     [$ssy, $sey] = self::computeSeasonYears($start, 9);
 
@@ -126,6 +134,7 @@ final class EventController
     $e->season_start_year     = $ssy;
     $e->season_end_year       = $sey;
     $e->counts_for_season     = !empty($b['counts_for_season']) ? 1 : 0;
+    $e->photos_url            = $photosUrl;
     $e->save();
 
     // folder_key = LPAD(id,5,'0')
@@ -195,6 +204,12 @@ final class EventController
     }
     if (array_key_exists('counts_for_season', $b)) {
       $e->counts_for_season = ((int)$b['counts_for_season']) ? 1 : 0;
+      $touched = true;
+    }
+    if (array_key_exists('photos_url', $b)) {
+      $photosUrl = null;
+      if (!self::parsePhotosUrl($b['photos_url'], $photosUrl)) return;
+      $e->photos_url = $photosUrl;
       $touched = true;
     }
 
@@ -298,6 +313,17 @@ final class EventController
   public static function uploadKesinCikis(Request $req, array $params): void
   {
     self::uploadEventPdf($params, 'kesincikis', 'startlist');
+  }
+
+  /** Yarışma haritaları (PDF). Ziyaretçilere yarış bittikten sonra görünür (attachFileUrls). */
+  public static function uploadMaps(Request $req, array $params): void
+  {
+    self::uploadEventPdf($params, 'maps', 'maps');
+  }
+
+  public static function deleteMaps(Request $req, array $params): void
+  {
+    self::deleteCurrentEventFile($params, 'maps');
   }
 
   public static function deleteBulletin(Request $req, array $params): void
@@ -1134,7 +1160,7 @@ final class EventController
       WHERE event_id IN ($in)
         AND is_current=1
         AND deleted_at IS NULL
-        AND kind IN ('bulletin','oncikis','kesincikis')
+        AND kind IN ('bulletin','oncikis','kesincikis','maps')
     ");
     $st->execute($ids);
     $rows = $st->fetchAll();
@@ -1148,6 +1174,7 @@ final class EventController
 
     $baseUploads = self::publicUploadsBaseUrl();
     $baseHost = self::publicHostBaseUrl();
+    $isAdmin = self::viewerIsAdmin();
 
     foreach ($items as &$it) {
       $eid = (int)($it['id'] ?? 0);
@@ -1167,6 +1194,17 @@ final class EventController
         $it['oncikis_url'] = $baseHost . '/cikis/' . ltrim((string)$it['oncikis_path'], '/');
       }
 
+      // maps: ziyaretçiye yalnızca yarış bittikten sonra; admin her zaman görür.
+      if (isset($map[$eid]['maps'])) {
+        $public = self::mapsArePublic($it['end_date'] ?? null, $it['start_date'] ?? null);
+        if ($public || $isAdmin) {
+          $it['maps_url'] = $baseUploads . '/' . $map[$eid]['maps'];
+        }
+        if ($isAdmin) {
+          $it['maps_public'] = $public;
+        }
+      }
+
       // kesincikis
       if (isset($map[$eid]['kesincikis'])) {
         $it['kesincikis_url'] = $baseUploads . '/' . $map[$eid]['kesincikis'];
@@ -1174,6 +1212,50 @@ final class EventController
         $it['kesincikis_url'] = $baseHost . '/cikis/' . ltrim((string)$it['kesincikis_path'], '/');
       }
     }
+  }
+
+  /**
+   * Haritalar yarışın son gününden SONRAKİ gün (TR saatiyle 00:00) herkese açılır.
+   * Böylece yarış sırasında hiçbir sporcu parkuru önceden göremez.
+   */
+  private static function mapsArePublic($endDate, $startDate): bool
+  {
+    $raw = $endDate ?: $startDate;
+    if ($raw instanceof \DateTimeInterface) $raw = $raw->format('Y-m-d');
+    $day = substr((string)$raw, 0, 10);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return false;
+    $today = (new \DateTimeImmutable('now', new \DateTimeZone(self::MAPS_TIMEZONE)))->format('Y-m-d');
+    return $today > $day;
+  }
+
+  private static function viewerIsAdmin(): bool
+  {
+    try {
+      $u = Auth::user();
+      return $u !== null && (bool)$u->is_admin;
+    } catch (\Throwable $e) {
+      return false;
+    }
+  }
+
+  /**
+   * photos_url doğrulama: boş → null; aksi halde http(s) linki, en fazla 500 karakter.
+   * Hatalıysa yanıtı kendisi yollar ve false döner.
+   */
+  private static function parsePhotosUrl($raw, ?string &$out): bool
+  {
+    $v = trim((string)($raw ?? ''));
+    if ($v === '') {
+      $out = null;
+      return true;
+    }
+    if (mb_strlen($v) > 500 || !filter_var($v, FILTER_VALIDATE_URL)
+      || !preg_match('#^https?://#i', $v)) {
+      Response::error('validation_error', 'Fotoğraf linki geçerli bir http(s) adresi olmalı.', 422);
+      return false;
+    }
+    $out = $v;
+    return true;
   }
 
   private static function uploadsRootAbs(): string

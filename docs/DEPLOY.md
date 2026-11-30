@@ -57,35 +57,12 @@ olduğu gibi kalır:
 2. GitHub'da repo → üstte **Actions** sekmesi → solda **Deploy (canlı)**.
 3. Sağda **Run workflow** düğmesi → açılan kutuda:
    - **Use workflow from:** `main` (değiştirmeyin)
-   - **Ne yüklensin?** `hepsi` (ya da yalnızca `sadece-backend` / `sadece-frontend`;
-     çok dosya varsa `paket-indir` — aşağıya bakın)
+   - **Ne yüklensin?** `hepsi` (ya da yalnızca `sadece-backend` / `sadece-frontend`)
    - **"Listelenen yeni SQL dosyalarını phpMyAdmin'de çalıştırdım"** — yalnızca SQL'leri
      gerçekten çalıştırdıysanız işaretleyin (aşağıya bakın)
 4. Yeşil **Run workflow**. Çalışma listede belirir; tıklayıp adımları canlı izleyebilirsiniz.
 5. Yeşil tik ✅ → bitti. Kırmızı çarpı ❌ → hangi adımda durduğu ve nedeni orada yazar.
 6. Siteyi kontrol edin: ana sayfa, giriş, bir puan tablosu, canlı sonuçlar.
-
----
-
-## Çok dosya olduğunda: zip ile elle yükleme (`paket-indir`)
-
-FTP dosyaları tek tek gönderir; `vendor/` gibi binlerce dosyalık bir yükleme (ilk kurulum, kütüphane
-güncellemesi) dakikalar sürer. Bu durumda:
-
-1. **Run workflow** → **Ne yüklensin?** = `paket-indir` (SQL kutusu kuralı aynı). FTP'ye bağlanılmaz;
-   test + build aynen yapılır.
-2. Çalışma bitince sayfanın altındaki **Artifacts** bölümünden iki zip'i indirin:
-   - `backend-paketi.zip` → cPanel Dosya Yöneticisi'nde **`backend/`** klasörüne yükleyin → zip'e sağ tık
-     → **Extract** → hedef klasör `backend/` (var olan dosyaların üzerine yazılsın).
-   - `web-paketi.zip` → **`public_html/`** klasörüne yükleyip aynı şekilde orada açın.
-3. Zip dosyalarını silin.
-
-Zip'lerin içinde deploy aracının kayıt dosyası (`.ftp-deploy-sync-state.json`) da var — aracın kendi
-koduyla üretilir. Bu sayede bir sonraki normal deploy "bunlar zaten sunucuda" bilir ve yalnızca
-farkları gönderir. `.env` ve sunucudaki diğer dosyalar zip'te yoktur, etkilenmez.
-
-> Zip'i açtıktan sonra normal deploy'u `hepsi` ile bir kez çalıştırırsanız "0 değişiklik" görmelisiniz
-> (aynı commit'ten). Bu, kurulumun doğru yapıldığının kontrolüdür.
 
 ---
 

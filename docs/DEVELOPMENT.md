@@ -62,6 +62,7 @@ Docker ile: `docker compose run --rm php composer test`.
 **Deploy uyarısı:** PHPUnit yalnızca geliştirme bağımlılığıdır. Sunucuya FTP'lenecek `vendor/`'ü
 **`composer install --no-dev --optimize-autoloader`** ile üret; aksi halde test paketleri de yüklenir.
 `backend/tests/` ve `phpunit.xml` de sunucuya gönderilmez.
+Canlıya alma artık GitHub Actions ile otomatik: bkz. [`docs/DEPLOY.md`](DEPLOY.md).
 
 ## Sürüm notu (ÖNEMLİ)
 `vendor/` local'de üretilip **canlının PHP sürümünde** çalışacak. Bu yüzden:

@@ -7,14 +7,18 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 - Çalıştırma, test hesapları, mimari ayrıntılar: `docs/HANDOFF.md`, `docs/DEVELOPMENT.md`
 - Eski sitenin analizi (ekran envanteri, ilk şema): `orduoryantiring-analiz.md` — tarihsel referans
 
-## Kısıtlar (değişmedi)
+## Kısıtlar
 
-- **Hosting: paylaşımlı cPanel, yalnızca FTP.** Sunucuda SSH/Composer/CLI yok, CI/CD yok.
-  `vendor/` yerelde üretilip FTP ile yüklenir. Deploy'u kullanıcı kendisi yapar.
+- **Hosting: paylaşımlı cPanel (LiteSpeed, PHP 8.3), yalnızca FTP.** Sunucuda SSH/Composer/CLI yok.
+  Deploy **GitHub Actions** ile (`.github/workflows/deploy.yml`, elle tetiklenir; ayrıntı `docs/DEPLOY.md`):
+  test → `composer install --no-dev` → frontend build → FTPS ile yalnızca değişen dosyalar
+  (`deploy-api@` → `backend/`, `deploy-web@` → `public_html/`). Deploy'u kullanıcı başlatır.
 - **Migration'lar phpMyAdmin'den elle** çalıştırılır. Her yeni SQL **tekrar çalıştırılabilir**
   yazılır (`ADD COLUMN IF NOT EXISTS`, `DROP ... IF EXISTS`, `CREATE TABLE IF NOT EXISTS`) ve
   yerelde en az iki kez üst üste çalıştırılarak doğrulanır.
-- Prod: PHP 8.x, MariaDB 10.6. Yerel Docker da bununla eşleşir.
+- **Migration kuralı:** `backend/database/migrations/APPLIED` = canlıya uygulanmış son numara. Ondan
+  büyük SQL varsa deploy durur; kullanıcı SQL'i çalıştırınca `APPLIED` güncellenir.
+- Prod: PHP 8.3, MariaDB 10.6. Yerel Docker da bununla eşleşir.
 
 ## Yapı
 
@@ -36,13 +40,14 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 
 ## Deploy akışı
 
-1. `npm --prefix tof-ui run build` → `tof-ui/dist`.
-2. `deploy/` tam paketini kaynakla senkronla (`backend/src`, `backend/public/index.php`,
-   migration kopyaları, `public_html/index.html` + `assets/`).
-3. Kullanıcıya **yalnızca değişen dosyaları** içeren `deploy/_GUNCELLEME_<tarih>[_konu]/` klasörü +
-   içinde kısa `OKU-BENI.md` ver. SQL olarak sadece canlıya henüz uygulanmamış yeni dosyalar verilir;
-   uygulananlar `deploy/_KURULUM/sql/_zaten_uygulandi/` altına taşınır.
-4. `.env`, `uploads/`, `private_uploads/` ve `.htaccess` dosyalarına dokunulmaz.
+1. Değişiklik PR ile `main`'e merge edilir.
+2. Yeni SQL varsa kullanıcı phpMyAdmin'de çalıştırır.
+3. Kullanıcı GitHub → Actions → "Deploy (canlı)" → Run workflow (SQL çalıştırdıysa kutuyu işaretler).
+4. CI/CD **yalnızca** `backend/{src,public/index.php,vendor}` ve `public_html/{index.html,assets}` yükler.
+   `.env`, `uploads/`, `private_uploads/`, `public_html/{api,docs,.htaccess,favicon.ico}` dokunulmaz.
+   Sunucu yapısı: `/home/orduory1/{backend,public_html,private_uploads}`; FTP: `yaris@` → `public_html/uploads`,
+   `puan@` → `private_uploads/results-inbox`. Kök `.htaccess` önerisi: `backend/reference/prod/htaccess-root.txt`.
+5. `deploy/` klasörü (git'te yok) elle FTP için eski paket; artık yalnızca yedek yöntem.
 
 ## Önemli iş kuralları
 
@@ -68,7 +73,7 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 
 ## Yerel ortam notları
 
-- Docker (php 8.2 + mariadb 10.6, API :8000, DB host portu 3307). Bu makinede BIOS'ta SVM kapalıyken
+- Docker (php 8.3 + mariadb 10.6, API :8000, DB host portu 3307). Bu makinede BIOS'ta SVM kapalıyken
   Docker açılmıyor; o durumda XAMPP'in `php.exe` + MariaDB'si ile **ayrı bir test DB'sinde**
   (`docker/db/init/*.sql` yüklenerek) `php -S 127.0.0.1:8000 -t backend/public backend/public/index.php`
   ile test edilir, iş bitince test DB'si silinir.
@@ -81,8 +86,8 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 Tamamlandı ve canlıda: tüm backend modülleri (Auth, kulüp/kategori, sporcu, yarış + dosyalar/SKB,
 kayıt, iletişim, CMS, kurumsal, hakem, admin), yeni frontend, CSRF, CORS whitelist, `.env`,
 puanlı sonuçlar (migration 011), sezon puan tablosu (migration 012). Canlıya uygulanmış son
-migration: **012** (013 giriş güvenliği ve 014 sonuç kategori adı/status varchar repoda, canlıya
-kullanıcı uygulayacak).
+migration: **012** (`APPLIED`). 013 giriş güvenliği ve 014 sonuç kategori adı/status varchar repoda,
+canlıya kullanıcı uygulayacak.
 
 Kalan işler:
 1. **SMTP şifre rotasyonu** (kullanıcı) — eski şifre repoda düz metin durmuştu.

@@ -1,0 +1,61 @@
+# Prod: /public_html/.htaccess — ÖNERİLEN hali (elle uygulanır; CI/CD bu dosyaya dokunmaz).
+# cPanel'in en alttaki "php -- BEGIN/END cPanel-generated handler" bloğunu olduğu gibi koruyun.
+
+RewriteEngine On
+
+# --- Güvenlik: yedek / gizli dosyalar web'den indirilemesin ---
+# (public_html'e yanlışlıkla bırakılan yedek.zip, .sql dökümü, .env vb.)
+<FilesMatch "\.(zip|rar|7z|tar|gz|sql|bak|old|log|ini|env)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+# Nokta ile başlayan dosyalar (.env, .git*, CI/CD'nin .ftp-deploy-sync-state.json dosyası).
+# .well-known/ bir KLASÖR olduğu için etkilenmez (SSL yenilemesi çalışmaya devam eder).
+<FilesMatch "^\.">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# --- Önbellek: index.html hiç önbelleğe alınmasın (yeni sürüm hemen görünsün) ---
+# assets/ içindeki hash'li dosyaların 1 yıllık önbelleği assets/.htaccess'te (CI/CD koyar).
+<FilesMatch "index\.html$">
+  Header set Cache-Control "no-cache, no-store, must-revalidate"
+  Header set Pragma "no-cache"
+  Header set Expires "0"
+</FilesMatch>
+
+# --- Güvenlik başlıkları ---
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# --- Yönlendirme ---
+# Var olan dosya/klasöre dokunma
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# /api/* React SPA fallback'ten hariç
+RewriteRule ^api(/|$) - [L]
+
+# Olmayan dosya isteği 404 dönsün, index.html'e düşmesin (deploy sonrası eski chunk hatası görünür olur)
+RewriteRule ^(assets|uploads|docs)/ - [R=404,L]
+
+# Diğer her şeyi React SPA'ya yönlendir
+RewriteRule ^ index.html [L]
+
+# php -- BEGIN cPanel-generated handler, do not edit
+# (sunucudaki mevcut blok aynen kalır)
+# php -- END cPanel-generated handler, do not edit

@@ -33,3 +33,6 @@ Thumbs.db
 # PHPUnit önbelleği
 .phpunit.result.cache
 .phpunit.cache/
+
+# CI/CD paket klasörü (.github/scripts/stage.sh)
+_deploy/

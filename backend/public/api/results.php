@@ -46,12 +46,8 @@ if ($source !== '') {
   ];
   if (!isset($map[$source])) send_error(400, 'invalid_source');
 
-  // Preferred new location
+  // Canlı sonuçlar: yaris@ FTP hesabı public_html/uploads/yaris altına yazar.
   $legacyDir = realpath(__DIR__ . '/../uploads/yaris');
-  // Backward-compatible fallback (your old hardcoded path)
-  if ($legacyDir === false) {
-    $legacyDir = realpath(__DIR__ . '/../../orduoryantiring.com.tr/yaris');
-  }
   if ($legacyDir === false) send_error(500, 'yaris_dir_not_found');
 
   $filePath = $legacyDir . DIRECTORY_SEPARATOR . $map[$source];

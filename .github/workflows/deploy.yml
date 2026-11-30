@@ -1,0 +1,154 @@
+# Canlıya deploy (cPanel, FTPS).
+#
+# Elle başlatılır: GitHub → Actions → "Deploy (canlı)" → Run workflow.
+# Ayrıntılı anlatım: docs/DEPLOY.md
+#
+# Gerekli repository secret'ları (Settings → Secrets and variables → Actions):
+#   FTP_SERVER, FTP_WEB_USER, FTP_WEB_PASS (kök klasörü public_html), FTP_API_USER, FTP_API_PASS (kök klasörü backend)
+name: Deploy (canlı)
+
+on:
+  workflow_dispatch:
+    inputs:
+      hedef:
+        description: "Ne yüklensin?"
+        type: choice
+        default: hepsi
+        options:
+          - hepsi
+          - sadece-backend
+          - sadece-frontend
+      sql_uygulandi:
+        description: "Listelenen yeni SQL dosyalarını phpMyAdmin'de çalıştırdım"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Aynı anda iki deploy çalışmasın; başlamış olanı yarıda kesme.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, build ve yükleme
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DEPLOY_API: ${{ inputs.hedef != 'sadece-frontend' }}
+      DEPLOY_WEB: ${{ inputs.hedef != 'sadece-backend' }}
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: FTP secret'ları tanımlı mı?
+        env:
+          S: ${{ secrets.FTP_SERVER }}
+          WU: ${{ secrets.FTP_WEB_USER }}
+          WP: ${{ secrets.FTP_WEB_PASS }}
+          AU: ${{ secrets.FTP_API_USER }}
+          AP: ${{ secrets.FTP_API_PASS }}
+        run: |
+          missing=()
+          [[ -n "$S" ]] || missing+=(FTP_SERVER)
+          if [[ "$DEPLOY_WEB" == "true" ]]; then [[ -n "$WU" ]] || missing+=(FTP_WEB_USER); [[ -n "$WP" ]] || missing+=(FTP_WEB_PASS); fi
+          if [[ "$DEPLOY_API" == "true" ]]; then [[ -n "$AU" ]] || missing+=(FTP_API_USER); [[ -n "$AP" ]] || missing+=(FTP_API_PASS); fi
+          if (( ${#missing[@]} )); then
+            echo "::error::Eksik secret: ${missing[*]} (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - name: Canlıya uygulanmamış SQL var mı?
+        env:
+          SQL_APPLIED: ${{ inputs.sql_uygulandi }}
+        run: .github/scripts/check-migrations.sh
+
+      # ---------- Backend ----------
+      - name: PHP 8.3 (canlıyla aynı sürüm)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_mysql, iconv, fileinfo
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+
+      - name: Birim testleri
+        working-directory: backend
+        run: |
+          composer install --no-interaction --no-progress
+          composer test
+
+      - name: Canlı için vendor/ (--no-dev, PHPUnit hariç)
+        working-directory: backend
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      # ---------- Frontend ----------
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tof-ui/package-lock.json
+
+      - name: Frontend build
+        working-directory: tof-ui
+        run: |
+          npm ci
+          npm run build
+
+      # ---------- Paket + yükleme ----------
+      - name: Yüklenecek dosyaları hazırla
+        run: .github/scripts/stage.sh _deploy
+
+      # Önce backend: yeni frontend yeni API'yi bekleyebilir; tersi genelde sorun çıkarmaz.
+      # Araç sunucuda bir durum dosyası (.ftp-deploy-sync-state.json) tutar: yalnızca değişen dosyaları
+      # yükler, yalnızca KENDİ önceden yüklediği ve artık olmayan dosyaları siler. Sunucudaki diğer
+      # dosyalara (.env, uploads/, docs/, api/ ...) dokunmaz.
+      # security: loose → bağlantı şifreli (FTPS) ama sertifika adı doğrulanmaz (paylaşımlı hostingte
+      # FTP sertifikası çoğu zaman sunucu adına kesilir). FTP_SERVER olarak sertifikadaki sunucu adını
+      # girerseniz "strict" yapılabilir.
+      - name: Backend'i yükle (backend/)
+        if: env.DEPLOY_API == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_API_USER }}
+          password: ${{ secrets.FTP_API_PASS }}
+          protocol: ftps
+          port: 21
+          security: loose
+          local-dir: ./_deploy/api/
+          server-dir: ./
+          log-level: standard
+
+      - name: Frontend'i yükle (public_html/)
+        if: env.DEPLOY_WEB == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_WEB_USER }}
+          password: ${{ secrets.FTP_WEB_PASS }}
+          protocol: ftps
+          port: 21
+          security: loose
+          local-dir: ./_deploy/web/
+          server-dir: ./
+          log-level: standard
+
+      - name: Özet
+        if: success()
+        run: |
+          {
+            echo "### Deploy tamamlandı ✅"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            echo "- Hedef: ${{ inputs.hedef }}"
+            echo "- Kontrol: https://orduoryantiring.com.tr (giriş, puan tablosu, canlı sonuçlar)"
+          } >> "$GITHUB_STEP_SUMMARY"

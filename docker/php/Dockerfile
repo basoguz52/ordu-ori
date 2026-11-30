@@ -1,5 +1,5 @@
-# Prod (cPanel) PHP sürümüyle eşleşmeli. Teyit edince bu satırı güncelle.
-FROM php:8.2-apache
+# Prod (cPanel) PHP sürümüyle eşleşmeli: canlıda ea-php83 (LiteSpeed lsphp) — teyit edildi.
+FROM php:8.3-apache
 
 # PHP eklentileri: pdo_mysql (DB), mbstring (Türkçe/UTF-8), zip (composer)
 RUN apt-get update \

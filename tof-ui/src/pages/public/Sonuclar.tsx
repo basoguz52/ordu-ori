@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateRangeTR } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { EventMediaLinks, hasEventMedia } from "@/components/events/EventMediaLinks";
 
 function ResultLink({
   href,
@@ -122,10 +123,13 @@ function EventCard({ e, probe }: { e: EventItem; probe?: ResultProbe }) {
             )}
           </>
         ) : (
-          <span className="text-sm text-muted-foreground">
-            Sonuç dosyası yok
-          </span>
+          !hasEventMedia(e) && (
+            <span className="text-sm text-muted-foreground">
+              Sonuç dosyası yok
+            </span>
+          )
         )}
+        <EventMediaLinks event={e} />
       </div>
     </Card>
   );

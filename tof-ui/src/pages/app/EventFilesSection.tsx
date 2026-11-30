@@ -14,6 +14,7 @@ const KINDS: { kind: EventFileKind; label: string; urlKey: keyof EventItem }[] =
   { kind: "bulletin", label: "Bülten", urlKey: "bulletin_url" },
   { kind: "oncikis", label: "Ön Çıkış Listesi", urlKey: "oncikis_url" },
   { kind: "kesincikis", label: "Kesin Çıkış Listesi", urlKey: "kesincikis_url" },
+  { kind: "maps", label: "Haritalar", urlKey: "maps_url" },
 ];
 
 function DocRow({
@@ -77,9 +78,24 @@ export function EventFilesSection({ event }: { event: EventItem }) {
       <CardHeader>
         <CardTitle>Yarışma Belgeleri</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Bülten ve çıkış listeleri (yalnızca PDF, en fazla 20 MB). Bu dosyalar
-          public sitede herkese görünür.
+          Bülten, çıkış listeleri ve haritalar (yalnızca PDF, en fazla 20 MB). Bu
+          dosyalar public sitede herkese görünür —{" "}
+          <strong>haritalar hariç:</strong> haritalar ziyaretçilere ancak yarışın
+          bitiş tarihinden sonraki gün açılır, böylece önceden yükleyebilirsiniz.
         </p>
+        {event.maps_url && (
+          <p
+            className={
+              event.maps_public
+                ? "text-sm text-primary"
+                : "text-sm text-amber-700 dark:text-amber-400"
+            }
+          >
+            {event.maps_public
+              ? "Haritalar şu an ziyaretçilere açık."
+              : "Haritalar yüklü ama henüz ziyaretçilere gizli (yarış bitince açılacak)."}
+          </p>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (

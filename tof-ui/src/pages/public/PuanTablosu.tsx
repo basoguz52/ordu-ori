@@ -20,6 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { formatDateRangeTR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { EventMediaLinks } from "@/components/events/EventMediaLinks";
 
 /** "total" ya da gün numarası */
 type View = "total" | number;
@@ -224,15 +225,18 @@ export default function PuanTablosu() {
             : undefined
         }
         actions={
-          fromSeason ? (
-            <Link to="/sonuclar/sezon" className={cn(buttonVariants({ variant: "outline" }))}>
-              <ArrowLeft /> Sezon Tablosu
-            </Link>
-          ) : (
-            <Link to="/sonuclar" className={cn(buttonVariants({ variant: "outline" }))}>
-              <ArrowLeft /> Sonuçlar
-            </Link>
-          )
+          <div className="flex flex-wrap gap-2">
+            {event && <EventMediaLinks event={event} size="default" />}
+            {fromSeason ? (
+              <Link to="/sonuclar/sezon" className={cn(buttonVariants({ variant: "outline" }))}>
+                <ArrowLeft /> Sezon Tablosu
+              </Link>
+            ) : (
+              <Link to="/sonuclar" className={cn(buttonVariants({ variant: "outline" }))}>
+                <ArrowLeft /> Sonuçlar
+              </Link>
+            )}
+          </div>
         }
       />
 

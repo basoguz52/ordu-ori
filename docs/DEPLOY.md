@@ -72,7 +72,7 @@ Veritabanı değişiklikleri hâlâ **elle** yapılır (phpMyAdmin) — otomatik
 hostingte riskli. İş akışı sadece unutmanızı engeller:
 
 - `backend/database/migrations/APPLIED` dosyası = canlıda çalıştırılmış **son** SQL numarası
-  (şu an `012`).
+  (şu an `014`).
 - Repoda bundan büyük numaralı bir `NNN_*.sql` varsa deploy **durur** ve listesini verir.
   Sebep: yeni PHP kodu yeni tablo/kolonu bekler; SQL'den önce yüklenirse site hata verir.
 
@@ -83,7 +83,7 @@ Yeni SQL çıktığında sıra:
 3. `APPLIED` dosyasını yeni numarayla güncelleyin (GitHub'da dosyayı açıp ✏️ ile düzenleyip
    kaydetmek yeterli; ya da Claude'a söyleyin). Böylece bir sonraki deploy kutusuz geçer.
 
-> İlk deploy'da `013_auth_security.sql` ve `014_event_results_category_name.sql` bekliyor olacak.
+> 013 ve 014 canlıya uygulandı (ilk deploy, Kasım 2026).
 
 ---
 

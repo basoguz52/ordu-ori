@@ -86,8 +86,7 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 Tamamlandı ve canlıda: tüm backend modülleri (Auth, kulüp/kategori, sporcu, yarış + dosyalar/SKB,
 kayıt, iletişim, CMS, kurumsal, hakem, admin), yeni frontend, CSRF, CORS whitelist, `.env`,
 puanlı sonuçlar (migration 011), sezon puan tablosu (migration 012). Canlıya uygulanmış son
-migration: **012** (`APPLIED`). 013 giriş güvenliği ve 014 sonuç kategori adı/status varchar repoda,
-canlıya kullanıcı uygulayacak.
+migration: **014** (`APPLIED`; 013 giriş güvenliği, 014 sonuç kategori adı/status varchar).
 
 Kalan işler:
 1. **SMTP şifre rotasyonu** (kullanıcı) — eski şifre repoda düz metin durmuştu.

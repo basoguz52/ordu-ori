@@ -61,8 +61,10 @@ export function eventPhase(e: EventItem, now: Date = new Date()): EventPhase {
 /** Sıralama önceliği: kayıt açık / devam eden (0) -> yaklaşan (1) -> geçmiş (2). */
 function sortRank(e: EventItem, now: Date): number {
   const phase = eventPhase(e, now);
+  // Bitmiş yarış her zaman en altta — kayıt bitiş tarihi girilmemişse regStatus "open" kalabilir.
+  if (phase === "past") return 2;
   if (phase === "running" || regStatus(e, now) === "open") return 0;
-  return phase === "upcoming" ? 1 : 2;
+  return 1;
 }
 
 /**

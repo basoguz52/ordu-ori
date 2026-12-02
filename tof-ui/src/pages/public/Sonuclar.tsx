@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
   Medal,
   Search,
@@ -53,7 +53,15 @@ function ResultLink({
   );
 }
 
-function EventCard({ e, probe }: { e: EventItem; probe?: ResultProbe }) {
+function EventCard({
+  e,
+  probe,
+  highlight,
+}: {
+  e: EventItem;
+  probe?: ResultProbe;
+  highlight?: boolean;
+}) {
   const key = e.folder_key;
   const has = {
     overall: !!key && !!probe?.overall,
@@ -63,7 +71,13 @@ function EventCard({ e, probe }: { e: EventItem; probe?: ResultProbe }) {
   const anyResult = has.overall || has.official || has.splits || !!e.has_scores;
 
   return (
-    <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <Card
+      id={`event-${e.id}`}
+      className={cn(
+        "flex scroll-mt-24 flex-col gap-3 p-4 transition-shadow sm:flex-row sm:items-center sm:justify-between",
+        highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+      )}
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold leading-snug">{e.name}</h3>
@@ -138,6 +152,11 @@ function EventCard({ e, probe }: { e: EventItem; probe?: ResultProbe }) {
 export default function Sonuclar() {
   const { data, isLoading, isError } = useEvents();
   const [q, setQ] = useState("");
+  const location = useLocation();
+
+  // Yarışmalar sayfasındaki "Sonuçlar" düğmesinden #event-<id> ile gelince o karta kaydır + vurgula
+  const hashId = /^#event-(\d+)$/.exec(location.hash)?.[1] ?? null;
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const keys = useMemo(
     () =>
@@ -167,6 +186,16 @@ export default function Sonuclar() {
 
     return groupBySeason(filtered, now, "results");
   }, [data, q]);
+
+  useEffect(() => {
+    if (!hashId || groups.length === 0) return;
+    const el = document.getElementById(`event-${hashId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightId(hashId);
+    const t = window.setTimeout(() => setHighlightId(null), 2500);
+    return () => window.clearTimeout(t);
+  }, [hashId, groups]);
 
   return (
     <div>
@@ -229,7 +258,12 @@ export default function Sonuclar() {
               </div>
               <div className="space-y-3">
                 {g.items.map((e) => (
-                  <EventCard key={e.id} e={e} probe={probes?.[e.folder_key ?? ""]} />
+                  <EventCard
+                    key={e.id}
+                    e={e}
+                    probe={probes?.[e.folder_key ?? ""]}
+                    highlight={highlightId === String(e.id)}
+                  />
                 ))}
               </div>
             </section>

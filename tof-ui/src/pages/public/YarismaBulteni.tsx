@@ -19,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateRangeTR, formatDateTR } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { EventMediaLinks } from "@/components/events/EventMediaLinks";
 
 function PdfLink({ href, label }: { href?: string; label: string }) {
   if (!href) return null;
@@ -141,7 +140,6 @@ function EventCard({ e, highlight, now }: { e: EventItem; highlight?: boolean; n
         <PdfLink href={e.bulletin_url} label="Bülten" />
         <PdfLink href={e.oncikis_url} label="Ön Çıkış" />
         <PdfLink href={e.kesincikis_url} label="Kesin Çıkış" />
-        <EventMediaLinks event={e} />
         <Link
           to={`/yarismacilar?event=${e.id}`}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }))}

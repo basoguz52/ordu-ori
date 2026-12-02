@@ -74,8 +74,7 @@ sonuçlar, sezon tablosu). **Yeni sürüm canlıda çalışıyor**; iş artık b
 - **Yarışma fotoğrafları / haritaları**: `events.photos_url` (dış albüm linki, yalnızca http(s)) ve
   `event_files.kind = 'maps'` (PDF, bülten gibi). Haritalar ziyaretçiye **yarışın bitiş tarihinden sonraki
   gün** (Europe/Istanbul) açılır — öncesinde API `maps_url` hiç dönmez; admin her zaman görür
-  (`maps_public` bayrağı). Gösterim yalnızca yarış sonrası sayfalarda: Sonuçlar ve Puan Tablosu
-  (`components/events/EventMediaLinks`); Yarışmalar sayfasında yok.
+  (`maps_public` bayrağı). Gösterim: Yarışmalar, Sonuçlar, Puan Tablosu (`components/events/EventMediaLinks`).
 - **Sezon tablosu**: yalnızca `events.counts_for_season = 1` yarışlar; her yarış günü ayrı sütun;
   kayıtsız sporcular ad + kulüp ile birleştirilir. Sezon Eylül'de başlar.
 - Public API yanıtlarında TC/çip numarası gibi kişisel veri dönülmez.

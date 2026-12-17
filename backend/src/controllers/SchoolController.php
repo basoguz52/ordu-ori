@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\SchoolAccess;
+use App\Services\SchoolRaces;
 use App\Support\ApiException;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Database\QueryException;
@@ -15,7 +16,7 @@ final class SchoolController
             Response::error($e->errorCode, $e->getMessage(), $e->status);
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062) {
-                Response::error('conflict', 'Kayıt zaten var veya okul başka bir öğretmene bağlı.', 409);
+                Response::error('conflict', 'Kayıt zaten var. Okul bağlantısını veya benzersiz alanları kontrol edin.', 409);
                 return;
             }
             error_log('School database error: ' . $e->getCode());
@@ -32,6 +33,51 @@ final class SchoolController
         return (int) $value;
     }
 
+    public static function configure(Request $req, array $params): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolRaces::configure($params['kind'], $req->json ?? []), 3));
+    }
+
+    public static function panel(Request $req): void
+    {
+        $user = Auth::requireUser();
+        self::respond(function () use ($user, $req) {
+            $admin = (bool)$user->is_admin;
+            $school = $admin ? (int)($req->query['school_id'] ?? 0) : SchoolAccess::requireSchool($user->id);
+            $data = SchoolRaces::catalog($admin);
+            $data['athletes'] = DB::table('school_athletes')->where('school_id',$school)
+                ->whereNull('archived_at')->orderBy('last_name')->get();
+            $data['entries'] = DB::table('school_registrations')->where('school_id',$school)
+                ->whereIn('event_id',$data['events']->pluck('id'))->orderBy('last_name')->get();
+            return $data;
+        });
+    }
+
+    public static function changeRoster(Request $req, array $params): void
+    {
+        $user = Auth::requireUser();
+        self::respond(fn() => DB::connection()->transaction(function () use ($req,$params,$user) {
+            $b = $req->json ?? [];
+            if ($user->is_admin) {
+                $school = self::id($b['school_id'] ?? null);
+                SchoolRaces::check((bool)DB::table('schools')->where('active',1)->sharedLock()->find($school), 'Okul seçin.');
+            } else {
+                // Yetki devri kayıt tamamlanana kadar beklesin.
+                $school = DB::table('school_teachers as t')->join('schools as s','s.id','=','t.school_id')
+                    ->where('t.user_id',$user->id)->where('t.status','approved')->where('s.active',1)
+                    ->sharedLock()->value('s.id');
+                SchoolRaces::check((bool)$school,'Aktif okul yetkisi gerekli.',403);
+            }
+            $remove = $req->method === 'DELETE';
+            if (isset($params['event'])) {
+                return SchoolRaces::register($user->id,$school,self::id($params['event']),$b,$user->is_admin,$remove);
+            }
+            return SchoolRaces::athlete($user->id,$school,$b,isset($params['id']) ? self::id($params['id']) : null,$remove);
+        }, 3));
+    }
+
     public static function home(): void
     {
         self::respond(function () {
@@ -46,9 +92,7 @@ final class SchoolController
                     'e.starts_at', 'e.registration_start_at', 'e.registration_end_at',
                     'e.registration_mode', 'e.live_enabled']);
             foreach ($events as $event) {
-                $event->registration_open = $event->registration_mode === 'open' ||
-                    ($event->registration_mode === 'auto' && $event->registration_start_at <= $local
-                        && $local < $event->registration_end_at);
+                $event->registration_open = SchoolRaces::open($event, $local);
             }
             $news = DB::table('school_announcements as a')
                 ->leftJoin('school_events as e', 'e.id', '=', 'a.event_id')

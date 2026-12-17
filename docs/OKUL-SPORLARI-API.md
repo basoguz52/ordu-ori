@@ -59,4 +59,14 @@ ortam değişkenlerini ayarlayıp depo kökünde `python3 tests/school_api.py`
 çalıştırın. Test, iki bağımsız oturumdan aynı okula eşzamanlı onay
 gönderir. Tek başarı, tek çakışma ve erişimin devredilmesini doğrular.
 
-Sporcu yazma, yarışma kaydı ve sonuç yayınlama uçları sonraki fazlardadır.
+Sonuç yayınlama uçları sonraki fazlardadır.
+
+## Sporcu havuzu ve yarışma kayıtları
+
+- GET `/api/school/panel` dönem, kategori, yarışma, okul havuzu ve yarışma kayıtlarını döndürür. Yönetici okul seçimini `school_id` ile yapar. Öğretmenin okulu her istekte onaylı bağlantısından belirlenir.
+- POST `/api/school/admin/config/{seasons|categories|events}` yöneticiye açıktır. Kategori ve yarışmada güncelleme için gövdede id kullanılır. Yeni yıl oluştururken copy_from verilirse kategoriler pasif kopyalanır. Tarihler Türkiye saatinde girilir. Her kategori bağlantısında school_limit boşsa kontenjan sınırsızdır.
+- POST `/api/school/athletes`, PUT ve DELETE `/api/school/athletes/{id}` havuz işlemleridir. Kaldırma arşivler. Aynı lisans ve doğum tarihiyle yeniden ekleme eski havuz kaydını etkinleştirir.
+- POST `/api/school/events/{event}/entries` için athlete_ids dizisi gönderilir. Yanıttaki results her sporcu için registration_id veya error içerir. DELETE aynı yola registration_id ile gönderilir. Yönetici gövdeye school_id ekler. Havuz değişiklikleri kayıt anındaki bilgileri değiştirmez.
+- PUT `/api/school/profile` ve POST `/api/school/password` ortak hesap profilini ve şifresini günceller.
+
+Aynı test yöneticisiyle `python3 tests/school_races.py` çalıştırın. Bu test de yalnızca geçici yerel veritabanı içindir. Eşzamanlı kontenjan testi için birden fazla PHP işçisi gerekir.

@@ -1,3 +1,4 @@
+import { Competition } from "./Competition";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   Eye,
@@ -8,13 +9,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import {
-  api,
-  type Account,
-  type Application,
-  type Athlete,
-  type Directory,
-} from "./api";
+import { api, type Account, type Application, type Directory } from "./api";
 
 const labels = {
   approved: "Onaylandı",
@@ -143,7 +138,7 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
   const [notice, setNotice] = useState("");
   const [applications, setApplications] = useState<Application[]>([]);
   const [schoolVersion, setSchoolVersion] = useState(0);
-  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [tab, setTab] = useState("base");
   const admin = !!account?.user.is_admin;
   const membership = account?.membership;
   const approved = membership?.status === "approved" && !!membership.active;
@@ -155,10 +150,6 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
   }
   useEffect(() => {
     if (admin) loadApplications().catch((e) => setError(e.message));
-    if (approved)
-      api<{ items: Athlete[] }>("athletes")
-        .then((data) => setAthletes(data.items))
-        .catch((e) => setError(e.message));
   }, [account]);
   async function perform(fn: () => Promise<void>) {
     setError("");
@@ -286,7 +277,7 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
       </section>
     );
   return (
-    <section className="card auth">
+    <section className="card auth dashboard">
       <div className="flex items-center justify-between gap-3">
         <ShieldCheck className="accent" />
         <button
@@ -305,7 +296,132 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
       </div>
       <h1>{account.user.full_name}</h1>
       {feedback}
-      {admin ? (
+      {(admin || approved) && (
+        <div className="switcher no-print">
+          <button aria-pressed={tab === "base"} onClick={() => setTab("base")}>
+            {admin ? "Okullar ve öğretmenler" : "Genel bakış"}
+          </button>
+          {admin && (
+            <>
+              <button
+                aria-pressed={tab === "setup"}
+                onClick={() => setTab("setup")}
+              >
+                Yarışma yönetimi
+              </button>
+              <button
+                aria-pressed={tab === "entries"}
+                onClick={() => setTab("entries")}
+              >
+                Okul kayıtları
+              </button>
+            </>
+          )}
+          <button
+            aria-pressed={tab === "profile"}
+            onClick={() => setTab("profile")}
+          >
+            Profilim
+          </button>
+        </div>
+      )}
+      {(admin || approved) && tab === "profile" ? (
+        <>
+          <h2>Profilim</h2>
+          <p>
+            {account.user.email} · Ortak hesap bilgileriniz iki sitede de
+            güncellenir.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const body = Object.fromEntries(new FormData(e.currentTarget));
+              perform(async () => {
+                await api("profile", body, "PUT");
+                await refresh();
+                setNotice("Profil güncellendi.");
+              });
+            }}
+          >
+            <label>
+              Ad soyad
+              <input
+                name="full_name"
+                maxLength={100}
+                required
+                defaultValue={account.user.full_name}
+              />
+            </label>
+            <label>
+              Telefon
+              <input
+                name="phone_number"
+                type="tel"
+                maxLength={20}
+                required
+                defaultValue={account.user.phone_number || ""}
+              />
+            </label>
+            <button className="btn" disabled={busy}>
+              Profili kaydet
+            </button>
+          </form>
+          <h2>Şifre değiştir</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const body = Object.fromEntries(new FormData(form));
+              perform(async () => {
+                await api("password", body);
+                form.reset();
+                setNotice("Şifre değiştirildi.");
+              });
+            }}
+          >
+            <label className="wide">
+              Şimdiki şifre
+              <input
+                name="current_password"
+                required
+                type="password"
+                autoComplete="current-password"
+              />
+            </label>
+            <label>
+              Yeni şifre
+              <input
+                name="new_password"
+                required
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+              />
+            </label>
+            <label>
+              Yeni şifre tekrarı
+              <input
+                name="new_password_confirm"
+                required
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+              />
+            </label>
+            <button className="btn" disabled={busy}>
+              Şifreyi değiştir
+            </button>
+          </form>
+        </>
+      ) : admin && tab !== "base" ? (
+        <Competition
+          key={tab}
+          admin
+          schoolName=""
+          setup={tab === "setup"}
+          version={schoolVersion}
+        />
+      ) : admin ? (
         <>
           <h2>Okul yönetimi</h2>
           <form onSubmit={submit}>
@@ -374,18 +490,13 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
             </p>
           )}
           {approved && (
-            <>
-              <h2>Sporcularım</h2>
-              {athletes.length === 0 ? (
-                <p>Henüz sporcu eklenmedi.</p>
-              ) : (
-                athletes.map((a) => (
-                  <p key={a.id}>
-                    {a.first_name} {a.last_name}
-                  </p>
-                ))
-              )}
-            </>
+            <Competition
+              key={membership.name}
+              admin={false}
+              schoolName={membership.name}
+              setup={false}
+              version={schoolVersion}
+            />
           )}
           {(!membership || membership.status === "rejected") && (
             <form onSubmit={submit}>
@@ -398,7 +509,12 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
           <button
             className="link"
             disabled={busy}
-            onClick={() => perform(refresh)}
+            onClick={() =>
+              perform(async () => {
+                await refresh();
+                setSchoolVersion((v) => v + 1);
+              })
+            }
           >
             <Check size={16} /> Durumu yenile
           </button>

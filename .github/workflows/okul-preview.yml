@@ -31,8 +31,18 @@ jobs:
               raise SystemExit('Beklenmeyen dosya')
           if not all(os.environ.get(k) for k in ('HOST','LOGIN','PASSWORD')):
               raise SystemExit('FTP ayarları eksik')
+          import socket
+          host = os.environ['HOST']
+          ip = socket.gethostbyname(host)
+          try:
+              canonical = socket.gethostbyaddr(ip)[0]
+          except OSError:
+              canonical = host
+          if canonical != host and ip in socket.gethostbyname_ex(canonical)[2] and ip in socket.gethostbyname_ex('okulsporlari.orduoryantiring.com.tr')[2]:
+              host = canonical
+              print('Sunucunun doğrulanmış ters DNS adı kullanılıyor')
           with FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
-              ftp.connect(os.environ['HOST'], 21)
+              ftp.connect(host, 21)
               ftp.login(os.environ['LOGIN'],os.environ['PASSWORD'])
               ftp.prot_p()
               def check():

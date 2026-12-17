@@ -52,10 +52,17 @@ jobs:
               ptr = socket.gethostbyaddr(ip)[0]
           except OSError:
               ptr = None
+          import re
+          greeting = probe_ftp.getwelcome()
+          print('PTR var', bool(ptr))
           for kind, name in cert.get("subjectAltName", []):
               if kind != "DNS":
                   continue
+              print("TLS DNS",name, "IP sayısı",len(addresses(name)),"eşleşme",ip in addresses(name))
               if name.startswith("*."):
+                  matches = [h for h in re.findall(r"[a-zA-Z0-9.-]+",greeting) if h.endswith(name[1:]) and addresses(h)=={ip}]
+                  if matches:
+                      ptr=matches[0]
                   if not ptr or not ptr.endswith(name[1:]):
                       continue
                   name = ptr

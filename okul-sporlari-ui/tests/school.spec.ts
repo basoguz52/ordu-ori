@@ -58,6 +58,68 @@ test("Yeni öğretmen okul onayından sonra havuzu görür", async ({
   await expect(row).toContainText("Onaylandı");
   await page.getByText("Durumu yenile").click();
   await expect(page.getByText("Sporcularım")).toBeVisible();
+  // Yönetici yarışmayı kurar, öğretmen aynı yarışmaya tek kişilik kayıt yapar.
+  await admin.getByText("Yarışma yönetimi").click();
+  const adminForm = admin.locator(".competition");
+  const put = async (field: string, value: string) =>
+    adminForm.locator("[name=" + field + "]").fill(value);
+  const season = "Yıl " + Date.now();
+  await admin.getByLabel("Yeni yıl").fill(season);
+  await admin.getByText("Yıl ekle").click();
+  await admin.getByLabel("Çalışılacak yıl").selectOption({ label: season });
+  await admin.getByLabel("Kategori adı").fill(name);
+  await put("code", "YK");
+  await put("born_from", "2010-01-01");
+  await put("born_until", "2015-12-31");
+  await adminForm.locator("[name=gender]").selectOption("F");
+  await admin.getByText("Kategoriyi kaydet").click();
+  await expect(adminForm.locator(".application")).toContainText(name);
+  await adminForm.getByText("Yarışmalar", { exact: true }).click();
+  await admin.getByLabel("Yarışma adı").fill(name);
+  await put("starts_at", "2099-03-15T10:00");
+  await put("location", "Altınordu");
+  await put("registration_start_at", "2020-01-01T10:00");
+  await put("registration_end_at", "2099-03-13T23:59");
+  await adminForm.locator("[name=published]").check();
+  await adminForm.locator(".quota input[type=checkbox]").check();
+  await adminForm.locator(".quota input[type=number]").fill("1");
+  await admin.getByText("Yarışmayı kaydet").click();
+  await expect(adminForm.locator(".application")).toContainText(name);
+  await page.reload();
+  const panel = page.locator(".competition");
+  await page.getByLabel("Yarışma seç").selectOption({ label: name });
+  await page.getByText("Sporcu ekle", { exact: true }).click();
+  for (const [key, value] of Object.entries({
+    first_name: "İpek",
+    last_name: "Örnek",
+    birth_date: "2012-05-11",
+    license_no: "00123",
+  })) {
+    await panel.locator("[name=" + key + "]").fill(value);
+  }
+  await panel.locator("[name=gender]").selectOption("F");
+  await panel
+    .locator("[name=category_id]")
+    .selectOption({ label: name + " · " + season });
+  await panel.getByText("Kaydet", { exact: true }).click();
+  await panel.locator(".application input[type=checkbox]").check();
+  await panel.getByText("Yarışmaya ekle (1)").click();
+  await expect(panel.getByText("Kayıtlı", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Çıkar", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  page.on("dialog", (d) => d.accept());
+  await panel.getByText("Çıkar", { exact: true }).click();
+  await expect(panel.getByText("Çıkar", { exact: true })).toHaveCount(0);
+  await panel.getByText("Sporcularım").click();
+  await panel.getByLabel("İpek Örnek düzenle").click();
+  await panel.locator("[name=si_chip_no]").fill("1234");
+  await panel.getByText("Kaydet", { exact: true }).click();
+  await expect(panel.locator(".application")).toContainText("SI 1234");
+  await panel.getByLabel("İpek Örnek sil").click();
+  await expect(panel.locator(".application")).toHaveCount(0);
+  await admin.getByText("Okullar ve öğretmenler").click();
   await row.getByText("Askıya al").click();
   await expect(row).toContainText("Askıya alındı");
   await page.getByText("Durumu yenile").click();

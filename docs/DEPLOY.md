@@ -148,3 +148,12 @@ edilebilir. Aynı paketi yerelde üretmek için:
 `.env`, nokta ile başlayanlar — CI/CD'nin kayıt dosyası dahil) web'e kapatır, olmayan `assets/`
 dosyasına 404 döner, güvenlik başlıklarını ekler. Sunucudaki `public_html/.htaccess`'i bununla
 güncellerken en alttaki cPanel PHP bloğunu olduğu gibi bırakın. İş akışı bu dosyaya dokunmaz.
+
+## Okul Sporları alt alanı
+
+**Deploy (Okul Sporları)** yalnızca main üzerinden elle başlatılır. Ana site arayüzü ve ortak backend bu akışla yüklenmez. İlk yayında önce ortak backend ve 017 migration işlemini tamamlayın. Sonraki arayüz değişikliklerinde yalnızca okul iş akışını çalıştırabilirsiniz.
+
+- Alt alan belge kökü ile backend klasörü aynı üst dizinde olmalıdır. Alt alan PHP 8.3 ve .htaccess yönlendirmesini desteklemelidir.
+- FTP_SERVER, FTP_OKUL_USER ve FTP_OKUL_PASS kullanılır. FTPS sunucu adı okul önizlemesinde doğrulanan talita.veridyen.com adresidir. Sağlayıcı değişirse sertifika adını ve alan IP eşleşmesini yeniden doğrulayın.
+- İlk çalıştırmadan önce mevcut index.html dosyasının yedeğini alın. İş akışı alt alanı geçici bir dosyayla doğrular, assets ve yalnızca okul API'sine yönlendiren api dosyalarını yükler. home ve directory yanıtlarını doğrulayıp index.html dosyasını en son değiştirir. Uzak dizine toplu silme uygulanmaz.
+- Geri dönüşte önceki index.html yedeğini geri yükleyin. Bu yalnızca arayüzü geri alır. Backend ve veritabanı ayrıca yönetilir.

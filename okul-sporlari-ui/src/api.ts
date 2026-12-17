@@ -22,7 +22,12 @@ export type Directory = {
   schools: { id: number; name: string; district_id: number }[];
 };
 export type Account = {
-  user: { full_name: string; is_admin: boolean };
+  user: {
+    full_name: string;
+    is_admin: boolean;
+    email: string;
+    phone_number: string | null;
+  };
   membership: null | {
     status: "pending" | "approved" | "rejected" | "suspended";
     name: string;

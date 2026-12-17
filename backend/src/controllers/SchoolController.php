@@ -32,6 +32,34 @@ final class SchoolController
         return (int) $value;
     }
 
+    public static function home(): void
+    {
+        self::respond(function () {
+            $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Istanbul'));
+            $local = $now->format('Y-m-d H:i:s');
+            $events = DB::table('school_events as e')
+                ->join('school_seasons as s', 's.id', '=', 'e.season_id')
+                ->where('e.published', 1)
+                ->orderByRaw('e.starts_at < ?', [$now->format('Y-m-d')])
+                ->orderByRaw('ABS(TIMESTAMPDIFF(SECOND, ?, e.starts_at))', [$local])
+                ->get(['e.id', 'e.name', 'e.description', 'e.location', 'e.maps_url', 's.name as season',
+                    'e.starts_at', 'e.registration_start_at', 'e.registration_end_at',
+                    'e.registration_mode', 'e.live_enabled']);
+            foreach ($events as $event) {
+                $event->registration_open = $event->registration_mode === 'open' ||
+                    ($event->registration_mode === 'auto' && $event->registration_start_at <= $local
+                        && $local < $event->registration_end_at);
+            }
+            $news = DB::table('school_announcements as a')
+                ->leftJoin('school_events as e', 'e.id', '=', 'a.event_id')
+                ->where(fn($q) => $q->whereNull('a.event_id')->orWhere('e.published', 1))
+                ->where('a.published_at', '<=', $local)
+                ->orderByDesc('a.published_at')
+                ->get(['a.id', 'a.title', 'a.body', 'a.published_at']);
+            return ['events' => $events, 'news' => $news];
+        });
+    }
+
     public static function directory(): void
     {
         self::respond(fn() => [

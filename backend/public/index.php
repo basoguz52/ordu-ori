@@ -70,6 +70,7 @@ Csrf::setCookie();
 Csrf::verify($req);
 
 // Okul sporları
+$router->add('GET', '/api/school/home', fn() => SchoolController::home());
 $router->add('POST', '/api/school/login', fn($req) => AuthController::login($req));
 $router->add('POST', '/api/school/logout', fn($req) => AuthController::logout($req));
 $router->add('GET', '/api/school/directory', fn() => SchoolController::directory());

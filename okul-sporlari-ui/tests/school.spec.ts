@@ -1,0 +1,67 @@
+import { test, expect } from "@playwright/test";
+test("Mobil gezinme, tema ve sayfa genişliği", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Yarışma Takvimi")).toBeVisible();
+  for (const width of [1440, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+  await page.getByRole("button", { name: "Koyu tema" }).click();
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass("dark");
+  await page.getByRole("button", { name: "Menü" }).click();
+  await page.locator("nav:visible").getByText("Yarışmalar").click();
+  await expect(page.getByRole("heading", { name: "Yarışmalar" })).toBeVisible();
+});
+test("Yeni öğretmen okul onayından sonra havuzu görür", async ({
+  page,
+  browser,
+}) => {
+  const { TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD } = process.env;
+  test.skip(
+    !TEST_ADMIN_EMAIL || !TEST_ADMIN_PASSWORD,
+    "Test yönetici hesabı gerekli",
+  );
+  const admin = await browser.newPage();
+  const name = "Deneme " + Date.now();
+  await admin.goto("/#giris");
+  await admin.getByLabel("E-posta").fill(TEST_ADMIN_EMAIL!);
+  await admin.locator("[name=password]").fill(TEST_ADMIN_PASSWORD!);
+  await admin.locator("form .btn").click();
+  await admin.locator("select").selectOption("2");
+  await admin.getByLabel("Okul adı").fill(name);
+  await admin.locator("form .btn").click();
+  await expect(admin.getByText("Okul eklendi.")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 830 });
+  await page.goto("/#kayit");
+  const password = crypto.randomUUID();
+  for (const [key, value] of Object.entries({
+    full_name: name,
+    email: crypto.randomUUID() + "@example.test",
+    phone_number: "05551234567",
+    password,
+    password_confirm: password,
+  })) {
+    await page.locator("[name=" + key + "]").fill(value);
+  }
+  await page.getByLabel("İlçe").selectOption("2");
+  await page.getByLabel("Okul ara").fill(name);
+  await page.locator("[name=school_id]").selectOption({ label: name });
+  await page.locator("form .btn").click();
+  await expect(page.getByText("Onay bekliyor")).toBeVisible();
+  await expect(page.getByText("Sporcularım")).toHaveCount(0);
+  await admin.reload();
+  const row = admin.locator(".application").filter({ hasText: name });
+  await row.getByText("Onayla", { exact: true }).click();
+  await expect(row).toContainText("Onaylandı");
+  await page.getByText("Durumu yenile").click();
+  await expect(page.getByText("Sporcularım")).toBeVisible();
+  await row.getByText("Askıya al").click();
+  await expect(row).toContainText("Askıya alındı");
+  await page.getByText("Durumu yenile").click();
+  await expect(page.getByText("Askıya alındı")).toBeVisible();
+  await expect(page.getByText("Sporcularım")).toHaveCount(0);
+  await admin.close();
+});

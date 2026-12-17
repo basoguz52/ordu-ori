@@ -1,0 +1,57 @@
+name: Okul Sporları geçici önizleme
+on:
+  push:
+    branches: [codex/okul-gecici-onizleme]
+    paths: [.github/workflows/okul-preview.yml]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.event.head_commit.message == 'Okul önizlemesini bir kez yayımla'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Boş alt alan dizinini doğrula ve önizlemeyi yükle
+        env:
+          HOST: ${{ secrets.FTP_SERVER }}
+          LOGIN: ${{ secrets.FTP_OKUL_USER }}
+          PASSWORD: ${{ secrets.FTP_OKUL_PASS }}
+        run: |
+          python3 - <<'PY'
+          from ftplib import FTP_TLS
+          from pathlib import Path
+          from urllib.request import urlopen
+          import hashlib, io, os, secrets, ssl
+          url = 'https://okulsporlari.orduoryantiring.com.tr/'
+          page = Path('okul-onizleme/index.html').read_bytes()
+          if hashlib.sha256(page).hexdigest() != '2690f4834d2c1bf7413fffe3f079edb4a955c495f47dc8ce2dac61dde424eafb':
+              raise SystemExit('Beklenmeyen dosya')
+          if not all(os.environ.get(k) for k in ('HOST','LOGIN','PASSWORD')):
+              raise SystemExit('FTP ayarları eksik')
+          with FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+              ftp.connect(os.environ['HOST'], 21)
+              ftp.login(os.environ['LOGIN'],os.environ['PASSWORD'])
+              ftp.prot_p()
+              def check():
+                  files = {f.strip('/') for f in ftp.nlst()}
+                  if files - {'.','..','.well-known','.htaccess','cgi-bin','.ftpquota'}:
+                      raise SystemExit('Hedef klasör boş değil. Yükleme durdu.')
+              check()
+              marker = secrets.token_hex(16)
+              probe = 'okul-' + marker + '.txt'
+              ftp.storbinary('STOR '+probe, io.BytesIO(marker.encode()))
+              try:
+                  with urlopen(url+probe,timeout=15) as r:
+                      if r.url != url+probe or r.read(64) != marker.encode():
+                          raise SystemExit('Alt alan doğrulanamadı')
+              finally:
+                  ftp.delete(probe)
+              check()
+              temp = 'okul-' + marker + '.tmp'
+              ftp.storbinary('STOR '+temp,io.BytesIO(page))
+              ftp.rename(temp,'index.html')
+              print('Önizleme yüklendi')
+          PY

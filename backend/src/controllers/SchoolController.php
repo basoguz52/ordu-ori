@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\SchoolAccess;
+use App\Services\SchoolReports;
 use App\Services\SchoolRaces;
 use App\Support\ApiException;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -31,6 +32,28 @@ final class SchoolController
             throw new ApiException('validation_error', 'Geçerli bir kimlik gerekli.', 422);
         }
         return (int) $value;
+    }
+
+    public static function participants(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolReports::participants(self::id($params['event']))));
+    }
+
+    public static function report(Request $req, array $params, bool $csv = false): void
+    {
+        $admin = Auth::requireAdmin();
+        header('Cache-Control: no-store');
+        self::respond(function () use ($admin, $req, $params, $csv) {
+            $id = self::id($params['event']);
+            if ($csv) {
+                EventController::schoolCsv($id, SchoolReports::rows($id));
+            }
+            return DB::connection()->transaction(fn() => $req->method === 'PUT'
+                ? SchoolReports::assign($id, $admin->id, $req->json['changes'] ?? null)
+                : SchoolReports::report($id), 3);
+        });
     }
 
     public static function configure(Request $req, array $params): void
@@ -90,7 +113,7 @@ final class SchoolController
                 ->orderByRaw('ABS(TIMESTAMPDIFF(SECOND, ?, e.starts_at))', [$local])
                 ->get(['e.id', 'e.name', 'e.description', 'e.location', 'e.maps_url', 's.name as season',
                     'e.starts_at', 'e.registration_start_at', 'e.registration_end_at',
-                    'e.registration_mode', 'e.live_enabled']);
+                    'e.registration_mode', 'e.live_enabled', 'e.participants_public']);
             foreach ($events as $event) {
                 $event->registration_open = SchoolRaces::open($event, $local);
             }

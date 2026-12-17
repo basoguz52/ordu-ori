@@ -1,3 +1,4 @@
+import { Participants } from "./Reports";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -76,6 +77,11 @@ function EventCard({ race: r }: { race: Race }) {
           {r.registration_end_at.slice(11, 16)}
         </p>
       )}
+      {!!r.participants_public && (
+        <a className="link mr-5" href={"#sporcular/" + r.id}>
+          Kayıtlı sporcular <ArrowRight />
+        </a>
+      )}
       {r.maps_url && /^https:\/\//i.test(r.maps_url) && (
         <a className="link" href={r.maps_url} target="_blank" rel="noreferrer">
           Konuma git <ArrowUpRight />
@@ -115,6 +121,8 @@ function App() {
   useEffect(() => {
     const navigate = () => {
       setPage(route());
+      if (["ana-sayfa", "yarismalar", "duyurular"].includes(route()))
+        void load();
       setMenu(false);
       window.scrollTo(0, 0);
     };
@@ -133,6 +141,7 @@ function App() {
     localStorage.setItem("tema", dark ? "koyu" : "acik");
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+  const roster = /^sporcular\/([1-9]\d*)$/.exec(page)?.[1];
   const races = page === "yarismalar",
     news = page === "duyurular",
     home = page === "ana-sayfa";
@@ -256,7 +265,8 @@ function App() {
                 </p>
               )}
               {!feed && !error && <p>Yükleniyor…</p>}
-              {feed && !news && (
+              {roster && <Participants key={roster} id={roster} />}
+              {!roster && feed && !news && (
                 <section>
                   <div className="heading">
                     <h2>
@@ -282,7 +292,7 @@ function App() {
                   )}
                 </section>
               )}
-              {feed && !races && (
+              {!roster && feed && !races && (
                 <section>
                   <div className="heading">
                     <h2>

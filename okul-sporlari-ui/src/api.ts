@@ -6,6 +6,7 @@ export type Race = {
   starts_at: string;
   location: string;
   maps_url: string | null;
+  participants_public: number;
   registration_open: boolean;
   registration_end_at: string;
   registration_mode: string;

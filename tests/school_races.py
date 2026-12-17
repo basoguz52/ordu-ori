@@ -1,5 +1,7 @@
 """Run only against the disposable backend described in docs/OKUL-SPORLARI-API.md."""
 import os
+import csv
+from school_api import BASE
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from school_api import Client, RUN, PASSWORD
@@ -76,6 +78,47 @@ assert 'SI' in second.call(path, dict(athlete_ids=[d]))['results'][0]['error']
 entries = user.call('panel')['entries']
 assert len(entries) == 3
 rid = next(e['id'] for e in entries if e['athlete_id']==a)
+
+visitor = Client()
+public = f"events/{race['id']}/participants"
+reports = f"admin/events/{race['id']}/"
+visitor.call(public, expect=404)
+visitor.call(reports+'report', expect=401)
+user.call(reports+'report', expect=403)
+user.call(reports+'oe2010', expect=403)
+user.call(reports+'si', {}, 403, 'PUT')
+race['participants_public'] = True
+admin.call(config+'events', race)
+visible = visitor.call(public)['entries']
+assert len(visible) == 3 and all(set(row) == {'first_name','last_name','category','school'} for row in visible)
+admin.call(config+'events', dict(race, published=False))
+visitor.call(public, expect=404)
+admin.call(config+'events', race)
+assert len(admin.call(reports+'report')['contacts']) == 1
+bid = next(e['id'] for e in entries if e['athlete_id']==b)
+
+
+def assign(*changes, status=200):
+    return admin.call(reports+'si', dict(changes=[
+        dict(id=i, previous=old, si_chip_no=new) for i,old,new in changes]), status, 'PUT')
+
+
+assign((rid,None,123), status=409)
+assign((rid,None,456),(bid,None,456), status=409)
+assign((rid,None,456),(99999999,None,789), status=409)
+assign((rid,None,-1), status=422)
+assign((rid,None,456),(bid,None,789))
+assign((rid,None,777), status=409)
+updated = assign((rid,456,789),(bid,789,456))['entries']
+assert next(e['si_chip_no'] for e in updated if e['id']==rid)==789
+assert next(e['si_chip_no'] for e in user.call('panel')['athletes'] if e['id']==a) is None
+data = admin.http.open(BASE+'school/'+reports+'oe2010').read().decode('cp1254')
+header, *lines = csv.reader(data.splitlines(), delimiter=';')
+assert header[0]=='OE0001' and len(header)==58 and len(lines)==3
+assert all(len(line)==58 and line[7]=='2011' and line[20]=='Altınordu' and line[26]=='Yıldız'
+           and not line[35] for line in lines)
+assert {line[3]:line[48] for line in lines} == {'123':'','456':'X','789':'X'}
+assign((rid,789,None))
 second.call(path, dict(registration_id=rid), 409, 'DELETE')
 race['registration_mode'] = 'closed'
 admin.call(config+'events', race)

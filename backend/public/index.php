@@ -9,6 +9,10 @@ ini_set('display_errors', $isLocal ? '1' : '0');
 error_reporting($isLocal ? E_ALL : (E_ALL & ~E_DEPRECATED & ~E_NOTICE));
 
 // 2) Session
+// Ayrı çerez ve oturum anahtarı, iki uygulamanın girişlerini ayırır.
+if (str_starts_with($_SERVER['REQUEST_URI'] ?? '', '/api/school/')) {
+  session_name('SCHOOLSESSID');
+}
 session_start();
 
 // 3) CORS — SADECE whitelist'teki origin'lere credentials izni (eskiden her origin yansıtılıyordu)
@@ -55,6 +59,8 @@ require __DIR__ . '/../src/controllers/ContactController.php';
 require __DIR__ . '/../src/controllers/SettingsController.php';
 require __DIR__ . '/../src/controllers/SystemController.php';
 
+require __DIR__ . '/../src/controllers/SchoolController.php';
+
 // 5) Router
 $req = new Request();
 $router = new Router();
@@ -62,6 +68,18 @@ $router = new Router();
 // CSRF: her istekte token cookie'si güncel tut; mutasyonlarda header'ı doğrula.
 Csrf::setCookie();
 Csrf::verify($req);
+
+// Okul sporları
+$router->add('POST', '/api/school/login', fn($req) => AuthController::login($req));
+$router->add('POST', '/api/school/logout', fn($req) => AuthController::logout($req));
+$router->add('GET', '/api/school/directory', fn() => SchoolController::directory());
+$router->add('POST', '/api/school/register', fn($req) => SchoolController::register($req));
+$router->add('GET', '/api/school/me', fn() => SchoolController::me());
+$router->add('POST', '/api/school/applications', fn($req) => SchoolController::apply($req));
+$router->add('GET', '/api/school/athletes', fn() => SchoolController::athletes());
+$router->add('POST', '/api/school/admin/schools', fn($req) => SchoolController::createSchool($req));
+$router->add('GET', '/api/school/admin/teachers', fn() => SchoolController::teachers());
+$router->add('PUT', '/api/school/admin/teachers/{id}', fn($req, $p) => SchoolController::decide($req, $p));
 
 // Mail
 $router->add('POST', '/api/contact', fn($req) => ContactController::send($req));

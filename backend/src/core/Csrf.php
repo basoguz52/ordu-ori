@@ -33,20 +33,21 @@ final class Csrf
   public static function setCookie(): void
   {
     $t = self::token();
-    if (($_COOKIE[self::COOKIE] ?? null) === $t) {
+    $cookie = session_name() === 'SCHOOLSESSID' ? 'SCHOOL-XSRF-TOKEN' : self::COOKIE;
+    if (($_COOKIE[$cookie] ?? null) === $t) {
       return; // cookie zaten güncel
     }
     $secure = (($_SERVER['HTTPS'] ?? '') === 'on')
       || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
-    setcookie(self::COOKIE, $t, [
+    setcookie($cookie, $t, [
       'expires'  => 0,
       'path'     => '/',
       'secure'   => $secure,
       'httponly' => false, // frontend okumalı
       'samesite' => 'Lax',
     ]);
-    $_COOKIE[self::COOKIE] = $t;
+    $_COOKIE[$cookie] = $t;
   }
 
   /** Mutasyon isteğinde header token'ını session ile karşılaştır; uyumsuzsa 419. */

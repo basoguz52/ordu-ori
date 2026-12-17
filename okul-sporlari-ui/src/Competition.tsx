@@ -118,6 +118,7 @@ function Setup({ data, save }: { data: Data; save: Save }) {
         id: editEvent?.id,
         season_id: season,
         published: !!f.published,
+        participants_public: !!f.participants_public,
         categories,
       })
     ) {
@@ -365,6 +366,15 @@ function Setup({ data, save }: { data: Data; save: Save }) {
                       defaultChecked={!!editEvent?.published}
                     />
                     Yayımla
+                  </label>
+                  <label className="tick wide">
+                    <input
+                      type="checkbox"
+                      name="participants_public"
+                      defaultChecked={!!editEvent?.participants_public}
+                    />
+                    Kayıtlı sporcuların ad soyad, okul ve kategorisini herkese
+                    göster
                   </label>
                   <b className="wide">Kategoriler ve okul başına kontenjan</b>
                   <p className="wide">

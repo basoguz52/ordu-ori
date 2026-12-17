@@ -12,7 +12,7 @@ ana sitenin rol gerektirmeyen üye işlemlerini kullanmasını önler. Mevcut
 kullanıcılar aynı kimlikle başvurabilir. Okulun onayı `users.status` değerini
 değiştirmez.
 
-Canlıya geçişte yedekten sonra [yayın akışı](DEPLOY.md) üzerinden 017'yi
+Canlıya geçişte yedekten sonra [yayın akışı](DEPLOY.md) üzerinden 017 ve 018'i sırayla
 uygulayın. Docker başlangıç kopyası `docker/db/init/17_school_sports.sql`
 ile aynıdır. İlçeler hazır gelir. Okulların adları ayrıca girilir.
 
@@ -70,3 +70,14 @@ Sonuç yayınlama uçları sonraki fazlardadır.
 - PUT `/api/school/profile` ve POST `/api/school/password` ortak hesap profilini ve şifresini günceller.
 
 Aynı test yöneticisiyle `python3 tests/school_races.py` çalıştırın. Bu test de yalnızca geçici yerel veritabanı içindir. Eşzamanlı kontenjan testi için birden fazla PHP işçisi gerekir.
+
+## Katılımcılar, SI ve raporlar
+
+017 sonrasında ve uygulama güncellenmeden önce `018_school_participants.sql` uygulanır. Docker için karşılığı `docker/db/init/18_school_participants.sql` dosyasıdır. Mevcut ve yeni yarışmalarda katılımcı yayını varsayılan olarak kapalıdır.
+
+- `GET /events/{event}/participants` ancak yarışma yayımlanmışsa ve yönetici `participants_public` seçeneğini açmışsa yarışma adıyla birlikte ad, soyad, okul ve kategori döndürür. Diğer durumlarda 404 verir.
+- `GET /admin/events/{event}/report` yarışma kayıtlarını ve katılan aktif okulların onaylı, aktif öğretmenlerini döndürür.
+- `PUT /admin/events/{event}/si` gövdesinde örneğin `{"changes":[{"id":12,"previous":null,"si_chip_no":456}]}` gönderilir. Kimlik yarışma kaydına aittir. Önceki numara zorunludur. Yeni değerin null olması SI atamasını kaldırır. Aynı yarışmada çakışma, eski veri veya sonuç kaydı varsa tüm değişiklikler geri alınır. Eksik SI için verilen geçici numara kiralık kalır. Okul havuzu değişmez.
+- `GET /admin/events/{event}/oe2010` tüm kayıtları Windows-1254, OE0001 ve 58 sütunla verir. Sıra numarası çıkış saati değildir. Yarış öncesi örnek dosyanın OE2010 masaüstünde içe aktarımını doğrulayın.
+
+Yönetici panelindeki **SI ve raporlar** bölümünde Excel ve yazdırma işlemleri görünür kayıtları kullanır. Okul seçimiyle tek okulun yoklaması alınabilir. PDF için yazdırma penceresinden PDF olarak kaydet seçilir. İletişim dosyası yalnızca eşleşen okulların öğretmenlerini içerir. Bu dosyaları herkese açık dizine koymayın.

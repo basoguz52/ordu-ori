@@ -117,6 +117,7 @@ final class SchoolRaces
                 'registration_start_at' => self::date($b,'registration_start_at',true),
                 'registration_end_at' => self::date($b,'registration_end_at',true),
                 'registration_mode' => self::text($b,'registration_mode',6),
+                'participants_public' => ($b['participants_public'] ?? false) === true,
                 'published' => ($b['published'] ?? false) === true,
             ];
             self::check(!$row['maps_url'] || (str_starts_with($row['maps_url'], 'https://')

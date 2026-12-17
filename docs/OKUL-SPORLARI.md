@@ -60,7 +60,7 @@ Türkçe, mobil uyumlu arayüz ana sitenin logosunu, yeşilini ve tipografisini 
 
 Ana sayfada eğitim öğretim yılı, öne çıkan yarışma, konum, saat, kayıt durumu, bültenler, duyurular, iletişim, giriş, kayıt ve ana site bağlantısı bulunur. Yarışma durumuna göre kayıt, çıkış listesi, canlı sonuç ve kesin sonuç bağlantıları gösterilir.
 
-- **Kayıtlı Sporcular** yalnızca yayımlanan yarışmaya kayıtlı sporcuların ad soyad, okul ve kategori bilgilerini gösterir. Arama, okul ve kategori filtreleri ile sporcu, okul ve kategori sayıları bulunur. Okulun tüm havuzu yayımlanmaz.
+- **Kayıtlı Sporcular** yalnızca yönetici listeyi açtığında, yayımlanan yarışmaya kayıtlı sporcuların ad soyad, okul ve kategori bilgilerini gösterir. Arama, okul ve kategori filtreleri ile sporcu, okul ve kategori sayıları bulunur. Okulun tüm havuzu yayımlanmaz.
 - **Çıkış Listeleri** bölümünde ön, kesin ve güncellenmiş listeler yer alır.
 - **Canlı Sonuçlar** son güncelleme zamanı, elle yenileme, 30 saniyede bir otomatik yenileme, sporcu arama, kategori ve okul filtreleri, liderle fark ve yarış durumlarını gösterir. Eksik hedef ve diskalifiye gibi durumlar geçerli derece sayılmaz.
 - **Sonuçlar** bölümünde yarışma bazında kesin ferdi sıralama, ara zamanlar ve yayımlanmış PDF belgeleri bulunur.

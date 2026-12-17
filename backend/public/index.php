@@ -70,6 +70,10 @@ Csrf::setCookie();
 Csrf::verify($req);
 
 // Okul sporları
+$router->add('GET', '/api/school/events/{event}/participants', fn($req, $p) => SchoolController::participants($p));
+$router->add('GET', '/api/school/admin/events/{event}/report', fn($req, $p) => SchoolController::report($req, $p));
+$router->add('PUT', '/api/school/admin/events/{event}/si', fn($req, $p) => SchoolController::report($req, $p));
+$router->add('GET', '/api/school/admin/events/{event}/oe2010', fn($req, $p) => SchoolController::report($req, $p, true));
 $router->add('GET', '/api/school/panel', fn($req) => SchoolController::panel($req));
 $router->add('POST', '/api/school/admin/config/{kind}', fn($req, $p) => SchoolController::configure($req, $p));
 $router->add('POST', '/api/school/athletes', fn($req, $p) => SchoolController::changeRoster($req, $p));

@@ -80,6 +80,7 @@ test("Yeni öğretmen okul onayından sonra havuzu görür", async ({
   await put("location", "Altınordu");
   await put("registration_start_at", "2020-01-01T10:00");
   await put("registration_end_at", "2099-03-13T23:59");
+  await adminForm.locator("[name=participants_public]").check();
   await adminForm.locator("[name=published]").check();
   await adminForm.locator(".quota input[type=checkbox]").check();
   await adminForm.locator(".quota input[type=number]").fill("1");
@@ -109,6 +110,44 @@ test("Yeni öğretmen okul onayından sonra havuzu görür", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
   );
+  const visitor = await browser.newPage({
+    viewport: { width: 390, height: 820 },
+  });
+  await visitor.goto("/#yarismalar");
+  await visitor
+    .locator(".race")
+    .filter({ hasText: name })
+    .getByText("Kayıtlı sporcular")
+    .click();
+  await expect(visitor.locator(".runner")).toContainText("İpek Örnek");
+  await visitor.getByLabel("Sporcu ara").fill("ipek");
+  await expect(
+    visitor.getByText("1 sporcu · 1 okul · 1 kategori"),
+  ).toBeVisible();
+  await visitor.getByLabel("Sporcu ara").fill("Ali");
+  await expect(visitor.locator(".runner")).toHaveCount(0);
+  await visitor.close();
+  await admin.getByText("SI ve raporlar").click();
+  await admin
+    .getByLabel("Rapor için yarışma")
+    .selectOption({ label: name + " · 2099-03-15" });
+  await admin.getByLabel("SI İpek Örnek").fill("998899");
+  await admin.getByText("SI kaydet (1)").click();
+  await expect(admin.getByText("1 SI kaydı güncellendi.")).toBeVisible();
+  await admin.getByText("Eksik SI", { exact: true }).click();
+  await expect(admin.locator(".runner")).toHaveCount(0);
+  await admin.getByRole("button", { name: "Kiralık SI" }).click();
+  await expect(admin.getByLabel("SI İpek Örnek")).toHaveValue("998899");
+  for (const label of ["Sporcular", "Öğretmenler"]) {
+    const download = admin.waitForEvent("download");
+    await admin.getByText(label + " Excel").click();
+    await (await download).saveAs(test.info().outputPath(label + ".xlsx"));
+  }
+  await admin.emulateMedia({ media: "print" });
+  await expect(admin.locator(".attendance")).toBeVisible();
+  await expect(admin.locator(".runner")).toBeHidden();
+  await admin.pdf({ path: test.info().outputPath("liste.pdf") });
+  await admin.emulateMedia({ media: "screen" });
   page.on("dialog", (d) => d.accept());
   await panel.getByText("Çıkar", { exact: true }).click();
   await expect(panel.getByText("Çıkar", { exact: true })).toHaveCount(0);

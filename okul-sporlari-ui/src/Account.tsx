@@ -1,3 +1,4 @@
+import { Reports } from "./Reports";
 import { Competition } from "./Competition";
 import { useState, useEffect, type FormEvent } from "react";
 import {
@@ -315,6 +316,12 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
               >
                 Okul kayıtları
               </button>
+              <button
+                aria-pressed={tab === "reports"}
+                onClick={() => setTab("reports")}
+              >
+                SI ve raporlar
+              </button>
             </>
           )}
           <button
@@ -413,6 +420,8 @@ export function AccountPage({ mode, account, refresh, close, change }: Props) {
             </button>
           </form>
         </>
+      ) : admin && tab === "reports" ? (
+        <Reports />
       ) : admin && tab !== "base" ? (
         <Competition
           key={tab}

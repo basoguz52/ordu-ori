@@ -34,13 +34,35 @@ jobs:
           import socket
           host = os.environ['HOST']
           ip = socket.gethostbyname(host)
+          # Kimlik bilgileri gönderilmeden önce sunucunun sertifikasını ve DNS kaydını denetle.
+          probe_context = ssl.create_default_context()
+          probe_context.check_hostname = False
+          with FTP_TLS(context=probe_context, timeout=15) as probe_ftp:
+              probe_ftp.connect(host, 21)
+              probe_ftp.auth()
+              cert = probe_ftp.sock.getpeercert()
+          def addresses(name):
+              try:
+                  return set(socket.gethostbyname_ex(name)[2])
+              except OSError:
+                  return set()
+          website = addresses("okulsporlari.orduoryantiring.com.tr")
+          print("Site IP eşleşmesi", ip in website)
           try:
-              canonical = socket.gethostbyaddr(ip)[0]
+              ptr = socket.gethostbyaddr(ip)[0]
           except OSError:
-              canonical = host
-          if canonical != host and ip in socket.gethostbyname_ex(canonical)[2] and ip in socket.gethostbyname_ex('okulsporlari.orduoryantiring.com.tr')[2]:
-              host = canonical
-              print('Sunucunun doğrulanmış ters DNS adı kullanılıyor')
+              ptr = None
+          for kind, name in cert.get("subjectAltName", []):
+              if kind != "DNS":
+                  continue
+              if name.startswith("*."):
+                  if not ptr or not ptr.endswith(name[1:]):
+                      continue
+                  name = ptr
+              if addresses(name) == {ip} and (ip in website or name == ptr):
+                  host = name
+                  print("Hosting sunucu adı doğrulandı")
+                  break
           with FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
               ftp.connect(host, 21)
               ftp.login(os.environ['LOGIN'],os.environ['PASSWORD'])

@@ -1,3 +1,4 @@
+import { Links } from "./Publishing";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays,
@@ -118,6 +119,7 @@ function Setup({ data, save }: { data: Data; save: Save }) {
         id: editEvent?.id,
         season_id: season,
         published: !!f.published,
+        participants_public: !!f.participants_public,
         categories,
       })
     ) {
@@ -365,6 +367,15 @@ function Setup({ data, save }: { data: Data; save: Save }) {
                       defaultChecked={!!editEvent?.published}
                     />
                     Yayımla
+                  </label>
+                  <label className="tick wide">
+                    <input
+                      type="checkbox"
+                      name="participants_public"
+                      defaultChecked={!!editEvent?.participants_public}
+                    />
+                    Kayıtlı sporcuların ad soyad, okul ve kategorisini herkese
+                    göster
                   </label>
                   <b className="wide">Kategoriler ve okul başına kontenjan</b>
                   <p className="wide">
@@ -652,6 +663,7 @@ function Roster({
                   {date(race.registration_end_at)}
                 </p>
               )}
+              <Links race={race} />
               {race.description && <p>{race.description}</p>}
             </div>
             <div className="numbers">

@@ -1,6 +1,8 @@
 <?php
 
 use App\Services\SchoolAccess;
+use App\Services\SchoolReports;
+use App\Services\SchoolPublishing;
 use App\Services\SchoolRaces;
 use App\Support\ApiException;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -31,6 +33,61 @@ final class SchoolController
             throw new ApiException('validation_error', 'Geçerli bir kimlik gerekli.', 422);
         }
         return (int) $value;
+    }
+
+    public static function news(Request $req): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => $req->method === 'GET'
+            ? DB::table('school_announcements')->orderByDesc('id')->get()
+            : DB::connection()->transaction(fn() => SchoolPublishing::announcement($req->json ?? [])));
+    }
+
+    public static function publish(Request $req, array $params): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolPublishing::change(self::id($params['event']), $params['type'], $req->json ?? [])));
+    }
+
+    public static function publication(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(function () use ($params) {
+            $id = self::id($params['event']);
+            $file = DB::connection()->transaction(fn() => SchoolPublishing::read($id, $params['type']));
+            if (isset($file['pdf'])) {
+                header('Content-Type: application/pdf');
+                header('X-Content-Type-Options: nosniff');
+                header('Content-Security-Policy: sandbox');
+                header('Content-Disposition: attachment; filename="okul-'.$id.'-'.$params['type'].'.pdf"');
+                echo $file['pdf'];
+                exit;
+            }
+            return $file;
+        });
+    }
+
+    public static function participants(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolReports::participants(self::id($params['event']))));
+    }
+
+    public static function report(Request $req, array $params, bool $csv = false): void
+    {
+        $admin = Auth::requireAdmin();
+        header('Cache-Control: no-store');
+        self::respond(function () use ($admin, $req, $params, $csv) {
+            $id = self::id($params['event']);
+            if ($csv) {
+                EventController::schoolCsv($id, SchoolReports::rows($id));
+            }
+            return DB::connection()->transaction(fn() => $req->method === 'PUT'
+                ? SchoolReports::assign($id, $admin->id, $req->json['changes'] ?? null)
+                : SchoolReports::report($id), 3);
+        });
     }
 
     public static function configure(Request $req, array $params): void
@@ -90,10 +147,11 @@ final class SchoolController
                 ->orderByRaw('ABS(TIMESTAMPDIFF(SECOND, ?, e.starts_at))', [$local])
                 ->get(['e.id', 'e.name', 'e.description', 'e.location', 'e.maps_url', 's.name as season',
                     'e.starts_at', 'e.registration_start_at', 'e.registration_end_at',
-                    'e.registration_mode', 'e.live_enabled']);
+                    'e.registration_mode', 'e.live_enabled', 'e.participants_public']);
             foreach ($events as $event) {
                 $event->registration_open = SchoolRaces::open($event, $local);
             }
+            SchoolPublishing::links($events);
             $news = DB::table('school_announcements as a')
                 ->leftJoin('school_events as e', 'e.id', '=', 'a.event_id')
                 ->where(fn($q) => $q->whereNull('a.event_id')->orWhere('e.published', 1))

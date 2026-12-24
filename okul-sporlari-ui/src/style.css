@@ -840,3 +840,53 @@ select {
     --bg: white;
   }
 }
+.report {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report h2 {
+  margin: 1rem 0;
+}
+.runner,
+.report-controls {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.report-controls label,
+.runner label {
+  min-width: 0;
+}
+.admin-row {
+  grid-template-columns: 1fr 1.3fr 1fr 8rem;
+}
+.attendance {
+  display: none;
+}
+@media (max-width: 740px) {
+  .runner,
+  .report-controls {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+}
+@media print {
+  .attendance {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .attendance td,
+  .attendance th {
+    border: 1px solid #777;
+    padding: 0.5rem;
+    text-align: left;
+  }
+  .attendance tr {
+    break-inside: avoid;
+  }
+}

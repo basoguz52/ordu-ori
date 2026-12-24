@@ -6,6 +6,9 @@ export type Race = {
   starts_at: string;
   location: string;
   maps_url: string | null;
+  publications?: Record<string, string>;
+  ftp_enabled?: number;
+  participants_public: number;
   registration_open: boolean;
   registration_end_at: string;
   registration_mode: string;
@@ -52,9 +55,11 @@ export async function api<T>(
     ?.split("=")[1];
   const response = await fetch("/api/school/" + path, {
     method,
-    body: JSON.stringify(data),
+    body: data instanceof FormData ? data : JSON.stringify(data),
     headers: {
-      "Content-Type": "application/json",
+      ...(data instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
       "X-CSRF-Token": token || "",
     },
     cache: "no-store",
@@ -73,10 +78,13 @@ export async function api<T>(
       csrf_mismatch: "Oturum süresi doldu. Lütfen tekrar deneyin.",
       unauthorized: "Lütfen tekrar giriş yapın.",
     };
-    throw Error(
-      messages[json.error?.code] ||
-        json.error?.message ||
-        "İşlem tamamlanamadı.",
+    throw Object.assign(
+      Error(
+        messages[json.error?.code] ||
+          json.error?.message ||
+          "İşlem tamamlanamadı.",
+      ),
+      { status: response.status },
     );
   }
   return json;

@@ -363,20 +363,7 @@ final class EventController
       return;
     }
 
-    // OE2010 "data" import formatı — 58 sütun, ilk hücre format kodu (OE0001).
-    // Başlıklar Ordu.xlsm `data` sekmesiyle birebir aynıdır.
-    $header = [
-      'OE0001', 'Çık.no', 'XStno', 'Çipno', 'Veritabanı Id', 'Soyad', 'İlk ad',
-      'DY', 'Cinsiyet', 'Blok', 'td', 'Çıkış', 'Bitiş', 'Zaman', 'Tasnifleyici',
-      'Kredi -', 'Ceza +', 'Yorum', 'Külüp no.', 'Ktg.adı', 'Şehir', 'Ülke',
-      'Konum', 'Bölge', 'Kat. No.', 'Kısa', 'Uzun', 'Kayıt kat. No',
-      'Kayıt kategorisi (Kısa)', 'Kayıt kategorisi (Uzun)', 'Sıralama',
-      'Sıralama puanları', 'Num1', 'Num2', 'Num3', 'Text1', 'Text2', 'Text3',
-      'Adres soyadı', 'Adres ilk adı', 'Sokak', 'Satır2', 'P.K.', 'Adres şehiri',
-      'Telefon', 'Mobil', 'Faks', 'Eposta', 'Kiralık', 'Start ücerti', 'Ödenmiş',
-      'Takım', 'Parkur no.', 'Parkur', 'km', 'm', 'Parkura ait hedefler', 'Konum',
-    ];
-
+    $header = self::oeHeader();
     $rows = self::fetchRegistrationsForCsv($pdo, $eventId);
     // Çık.no (start no) sütununu 1'den başlayarak yarışmacı sayısınca doldur.
     $lines = [];
@@ -390,6 +377,39 @@ final class EventController
 
     $filename = self::buildRegistrationsCsvFilename($event);
     self::streamCsvDownload($filename, $header, $lines, ';');
+  }
+
+  private static function oeHeader(): array
+  {
+    // OE2010 "data" import formatı — 58 sütun, ilk hücre format kodu (OE0001).
+    // Başlıklar Ordu.xlsm `data` sekmesiyle birebir aynıdır.
+    return [
+      'OE0001', 'Çık.no', 'XStno', 'Çipno', 'Veritabanı Id', 'Soyad', 'İlk ad',
+      'DY', 'Cinsiyet', 'Blok', 'td', 'Çıkış', 'Bitiş', 'Zaman', 'Tasnifleyici',
+      'Kredi -', 'Ceza +', 'Yorum', 'Külüp no.', 'Ktg.adı', 'Şehir', 'Ülke',
+      'Konum', 'Bölge', 'Kat. No.', 'Kısa', 'Uzun', 'Kayıt kat. No',
+      'Kayıt kategorisi (Kısa)', 'Kayıt kategorisi (Uzun)', 'Sıralama',
+      'Sıralama puanları', 'Num1', 'Num2', 'Num3', 'Text1', 'Text2', 'Text3',
+      'Adres soyadı', 'Adres ilk adı', 'Sokak', 'Satır2', 'P.K.', 'Adres şehiri',
+      'Telefon', 'Mobil', 'Faks', 'Eposta', 'Kiralık', 'Start ücerti', 'Ödenmiş',
+      'Takım', 'Parkur no.', 'Parkur', 'km', 'm', 'Parkura ait hedefler', 'Konum',
+    ];
+  }
+
+  public static function schoolCsv(int $event, iterable $rows): void
+  {
+    $lines = [];
+    foreach ($rows as $row) {
+      $line = self::mapRegistrationToOe2010Row((array)$row);
+      $line[1] = (string)(count($lines) + 1);
+      $line[48] = $row->rental ? 'X' : '';
+      foreach ($line as $key => $value) {
+        $value = str_replace(["\r", "\n", "\\"], ' ', $value);
+        $line[$key] = preg_match('/^\s*[=+@-]/u', $value) ? "'" . $value : $value;
+      }
+      $lines[] = $line;
+    }
+    self::streamCsvDownload("okul-$event.csv", self::oeHeader(), $lines);
   }
 
   private static function fetchRegistrationsForCsv(PDO $pdo, int $eventId): array

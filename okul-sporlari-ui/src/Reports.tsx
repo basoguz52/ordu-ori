@@ -47,7 +47,7 @@ function useData<T>(path: string) {
   return { data, setData, error, setError };
 }
 
-function useFilters<T extends Person>(
+export function useFilters<T extends Person>(
   rows: T[],
   school: (r: T) => string,
   category: (r: T) => string,

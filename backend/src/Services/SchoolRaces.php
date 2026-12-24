@@ -55,6 +55,7 @@ final class SchoolRaces
         $now = self::now();
         $events = DB::table('school_events')->when(!$admin, fn($q) => $q->where('published', 1)
             ->where('starts_at', '>=', substr($now, 0, 10)))->orderBy('starts_at')->get();
+        SchoolPublishing::links($events);
         $links = DB::table('school_event_categories')->whereIn('event_id', $events->pluck('id'))->get()->groupBy('event_id');
         foreach ($events as $event) {
             $event->registration_open = self::open($event, $now);

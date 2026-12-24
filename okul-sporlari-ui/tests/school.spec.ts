@@ -148,6 +148,46 @@ test("Yeni öğretmen okul onayından sonra havuzu görür", async ({
   await expect(admin.locator(".runner")).toBeHidden();
   await admin.pdf({ path: test.info().outputPath("liste.pdf") });
   await admin.emulateMedia({ media: "screen" });
+  await admin.getByText("Yayınlar", { exact: true }).click();
+  await admin
+    .getByLabel("Yayın için yarışma")
+    .selectOption({ label: name + " · 2099-03-15" });
+  await admin.getByLabel("Duyuru başlığı").fill(name);
+  await admin.getByLabel("Duyuru metni").fill("Toplanma alanı");
+  await admin.getByLabel("Duyuruyu yayımla").check();
+  await admin.getByText("Duyuruyu kaydet").click();
+  await expect(
+    admin.locator(".application").filter({ hasText: name }),
+  ).toBeVisible();
+  await admin
+    .locator("input[type=file]")
+    .setInputFiles(test.info().outputPath("liste.pdf"));
+  await admin.getByLabel("PDF’yi kontrol ettim").check();
+  await admin.getByText("Dosyayı yayımla").click();
+  await expect(
+    admin.getByRole("link", { name: "Yarışma bülteni · PDF" }),
+  ).toBeVisible();
+  await admin.getByLabel("Yayın türü").selectOption("live");
+  const html =
+    '<html><body><a id="x"></a><table><tr><td id="c00">YK (1/1)</td></tr></table><table></table><table><tr><td>1</td><td>998899</td><td>İpek Örnek</td><td>Okul</td><td>25:14</td></tr></table></body></html>';
+  await admin
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "live.html",
+      mimeType: "text/html",
+      buffer: Buffer.from(html),
+    });
+  await admin.getByText("Dosyayı yayımla").click();
+  const live = admin.getByRole("link", { name: "Canlı sonuçlar" });
+  await expect(live).toBeVisible();
+  const publicPage = await browser.newPage();
+  await publicPage.goto("/" + (await live.getAttribute("href")));
+  await expect(publicPage.locator(".runner")).toContainText("25:14");
+  await expect(publicPage.locator(".runner")).not.toContainText("998899");
+  await publicPage.close();
+  admin.on("dialog", (d) => d.accept());
+  await admin.getByText("Yayından kaldır").click();
+  await expect(live).toHaveCount(0);
   page.on("dialog", (d) => d.accept());
   await panel.getByText("Çıkar", { exact: true }).click();
   await expect(panel.getByText("Çıkar", { exact: true })).toHaveCount(0);

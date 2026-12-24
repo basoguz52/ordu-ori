@@ -81,3 +81,21 @@ Aynı test yöneticisiyle `python3 tests/school_races.py` çalıştırın. Bu te
 - `GET /admin/events/{event}/oe2010` tüm kayıtları Windows-1254, OE0001 ve 58 sütunla verir. Sıra numarası çıkış saati değildir. Yarış öncesi örnek dosyanın OE2010 masaüstünde içe aktarımını doğrulayın.
 
 Yönetici panelindeki **SI ve raporlar** bölümünde Excel ve yazdırma işlemleri görünür kayıtları kullanır. Okul seçimiyle tek okulun yoklaması alınabilir. PDF için yazdırma penceresinden PDF olarak kaydet seçilir. İletişim dosyası yalnızca eşleşen okulların öğretmenlerini içerir. Bu dosyaları herkese açık dizine koymayın.
+
+## Yayınlar ve ferdi sonuçlar
+
+018 sonrasında `019_school_publications.sql` uygulanır. PHP 8.3 üzerinde DOM, mbstring, iconv ve fileinfo etkin olmalıdır. Elle yükleme sınırı 2 MB. PHP `post_max_size` değeri dosya ve form alanlarını birlikte alabilmelidir.
+
+**Yönetici → Yayınlar** ekranında genel veya yarışmaya bağlı duyurular taslak olarak kaydedilebilir, düzenlenebilir, yayımlanabilir ve silinebilir. Yarışma taslağa alınırsa bağlı duyuru ve dosya bağlantıları da ziyaretçilere kapatılır.
+
+- Bülten, ön çıkış, kesin çıkış ve sonuç belgesi için ayrı PDF yüklenir. Aynı türde yeni yükleme önceki sürümün yerini alır. PDF içeriği otomatik karartılmaz. Yönetici özel bilgileri ve belge üst verilerini yüklemeden önce kontrol eder.
+- Canlı ve kesin sonuçlar bağımsızdır. OE2010 kategori tablosu HTML olarak veya OE0012 CSV biçiminde yüklenir. HTML, ana sitede kullanılan kategori başlığı ve sıra, SI, ad soyad, okul, süre sütunlarını içerir. CSV ayıracı noktalı virgüldür. UTF-8 ve Windows-1254 desteklenir.
+- Yarışma, kategori, ad soyad ve varsa SI eşleşmelidir. SI numaralarını yarışma kayıtlarında güncel tutun. Eşleşmeyen veya yinelenen satır varsa aktarım reddedilir. Eşit süreler aynı dereceyi alır. Geçersiz dereceler sıralanmaz. HTML veya CSV ziyaretçiye gönderilmez. Yalnızca ferdi liste, süre, fark ve durum yayımlanır.
+- Sonuçlar yayımlandığı andaki kaydı gösterir. Okul veya sporcu düzeltmelerinden sonra ilgili sonuç dosyasını yeniden yayımlayın. Canlı liste 30 saniyede bir yeniden sorgulanır.
+
+### OE2010 otomatik aktarımı
+
+1. Web kökü dışında yalnızca sonuç dosyalarına ayrılan yazılabilir bir dizin oluşturun. Backend .env içinde `SCHOOL_INBOX_DIR` değerini bu dizinin mutlak yoluna ayarlayın. FTP kullanıcısının erişimini bu dizinle sınırlandırın. Arayüz dağıtım hesabını kullanmayın.
+2. Panelde **Canlı sonuçlar → FTP aktarımını aç** seçin. OE2010 her yarışmanın kendi numaralı alt klasörüne `live.html` göndersin. Örneğin yarışma 12 için yol `12/live.html`. Mümkünse yükleme bitince dosyayı bu ada taşıyın.
+3. cPanel Cron Jobs bölümünde her dakika PHP 8.3 CLI ile `php /home/HESAP/backend/src/school-sync.php` çalıştırın. HESAP ve PHP yolunu sunucuya uyarlayın. Görev değişmeyen dosyaları atlar. Hatalı dosya son geçerli yayını değiştirmez. Hata çıktısında yarışma numarası görünür.
+4. Elle canlı sonuç yüklemek FTP aktarımını durdurur. FTP'yi durdurmak son yayını korur. Canlı yayını kaldırmak otomatik aktarımı da kapatır. Tekrar açmadan önce eski gelen dosyayı kontrol edin.

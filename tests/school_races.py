@@ -1,5 +1,7 @@
 """Run only against the disposable backend described in docs/OKUL-SPORLARI-API.md."""
 import os
+from urllib.request import Request
+from urllib.error import HTTPError
 import csv
 from school_api import BASE
 from concurrent.futures import ThreadPoolExecutor
@@ -118,6 +120,61 @@ assert header[0]=='OE0001' and len(header)==58 and len(lines)==3
 assert all(len(line)==58 and line[7]=='2011' and line[20]=='Altınordu' and line[26]=='Yıldız'
            and not line[35] for line in lines)
 assert {line[3]:line[48] for line in lines} == {'123':'','456':'X','789':'X'}
+# Reuse the OE0001 export as an OE0012 results fixture.
+
+pub = f"events/{race['id']}/publications/"
+user.call('admin/news', {}, 403)
+user.call('admin/'+pub+'live', {}, 403)
+visitor.call(pub+'official', expect=404)
+visitor.call(pub+'splits', expect=422)
+notice = admin.call('admin/news', dict(title=RUN, body='Test', published=False))['id']
+assert all(n['id'] != notice for n in visitor.call('home')['news'])
+admin.call('admin/news', dict(id=notice, title=RUN, body='Not', published=True))
+assert any(n['id'] == notice for n in visitor.call('home')['news'])
+admin.call('admin/news', dict(id=notice, remove=True))
+
+
+def upload(kind, content, filename, status=200):
+    token = next(c.value for c in admin.jar if c.name == 'SCHOOL-XSRF-TOKEN')
+    body = (f'--school\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+            'Content-Type: application/octet-stream\r\n\r\n').encode() + content + b'\r\n--school--\r\n'
+    req = Request(BASE+'school/admin/'+pub+kind, body, {
+        'Content-Type':'multipart/form-data; boundary=school', 'X-CSRF-Token':token})
+    try:
+        response = admin.http.open(req)
+    except HTTPError as e:
+        response = e
+    assert response.code == status, response.read()[:300]
+
+
+header[0] = 'OE0012'
+for line, seconds, code in zip(lines, ['22:13','21:10',''], ['0','0','3']):
+    line[13], line[14] = seconds, code
+raw = '\r\n'.join(';'.join(x) for x in [header]+lines).encode('cp1254')
+upload('official', raw, 'results.csv')
+result = visitor.call(pub+'official')
+assert [r['position'] for r in result['entries']] == [1,2,None]
+assert [r['gap'] for r in result['entries']] == [0,63,None]
+assert result['entries'][2]['status']=='MP'
+assert set(result['entries'][0]) == {'first_name','last_name','school','category','status','seconds','gap','position'}
+upload('official', raw[:-35], 'results.csv', 422)
+assert visitor.call(pub+'official') == result
+html = ('<html><a id="y"></a><table><tr><td id="c00">Yıldız (1/3)</td></tr></table>'
+        '<table></table><table><tr><td>1</td><td>789</td><td>Deneme Sporcu</td>'
+        '<td>Test</td><td>19:23</td></tr></table></html>').encode('cp1254')
+upload('live', html, 'live.html')
+live = visitor.call(pub+'live')
+assert live['entries'][0]['seconds']==1163
+upload('live', html[:-10], 'live.html', 422)
+assert visitor.call(pub+'live') == live
+assert visitor.call(pub+'official') == result
+admin.call(config+'events', dict(race, published=False))
+visitor.call(pub+'live', expect=404)
+admin.call(config+'events', race)
+for kind in ['live','official']:
+    admin.call('admin/'+pub+kind, dict(remove=True))
+    visitor.call(pub+kind, expect=404)
+
 assign((rid,789,None))
 second.call(path, dict(registration_id=rid), 409, 'DELETE')
 race['registration_mode'] = 'closed'

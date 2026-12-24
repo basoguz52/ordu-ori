@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^school/ index.php [L]

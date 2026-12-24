@@ -1,0 +1,35 @@
+name: Deploy (Okul Sporları)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: okul-sporlari-web
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: okul-sporlari-ui/package-lock.json
+      - name: Okul arayüzünü derle
+        working-directory: okul-sporlari-ui
+        run: |
+          npm ci
+          npm run build
+          php -l dist/api/index.php
+          test -s dist/api/.htaccess
+      - name: Alt alanı ve API'yi doğrula, ardından arayüzü yayımla
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_OKUL_USER: ${{ secrets.FTP_OKUL_USER }}
+          FTP_OKUL_PASS: ${{ secrets.FTP_OKUL_PASS }}
+        run: python3 .github/scripts/deploy-school.py

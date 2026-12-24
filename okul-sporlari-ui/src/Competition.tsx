@@ -1,3 +1,4 @@
+import { Links } from "./Publishing";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   CalendarDays,
@@ -662,6 +663,7 @@ function Roster({
                   {date(race.registration_end_at)}
                 </p>
               )}
+              <Links race={race} />
               {race.description && <p>{race.description}</p>}
             </div>
             <div className="numbers">

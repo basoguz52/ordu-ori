@@ -63,7 +63,7 @@ Ana sayfada eğitim öğretim yılı, öne çıkan yarışma, konum, saat, kayı
 - **Kayıtlı Sporcular** yalnızca yönetici listeyi açtığında, yayımlanan yarışmaya kayıtlı sporcuların ad soyad, okul ve kategori bilgilerini gösterir. Arama, okul ve kategori filtreleri ile sporcu, okul ve kategori sayıları bulunur. Okulun tüm havuzu yayımlanmaz.
 - **Çıkış Listeleri** bölümünde ön, kesin ve güncellenmiş listeler yer alır.
 - **Canlı Sonuçlar** son güncelleme zamanı, elle yenileme, 30 saniyede bir otomatik yenileme, sporcu arama, kategori ve okul filtreleri, liderle fark ve yarış durumlarını gösterir. Eksik hedef ve diskalifiye gibi durumlar geçerli derece sayılmaz.
-- **Sonuçlar** bölümünde yarışma bazında kesin ferdi sıralama, ara zamanlar ve yayımlanmış PDF belgeleri bulunur.
+- **Sonuçlar** bölümünde yarışma bazında kesin ferdi sıralama ve yayımlanmış PDF belgeleri bulunur.
 
 Yukarıdaki yayınlara giriş gerekmez. Doğum tarihi, lisans ve SI numaraları ile öğretmen iletişim bilgileri kamuya açık API, indirilebilir dosya ve ekranlarda yer almaz. Kayıt formunda KVKK metni veya onay kutusu bulunmaz. Yayın öncesinde öğrenci bilgilerinin işlenmesi ve kamuya açıklanması için hukuki dayanak, aydınlatma yöntemi, saklama ve silme süreleri doğrulanır.
 
@@ -71,7 +71,7 @@ Yukarıdaki yayınlara giriş gerekmez. Doğum tarihi, lisans ve SI numaraları 
 
 - **Kayıt aktarımı** mevcut [CSV dışa aktarma kodundan](../backend/src/controllers/EventController.php) yararlanır. OE0001 biçimi, 58 sütun, noktalı virgül ve Windows-1254 korunur. Kulüp alanlarına okul, şehir alanına ilçe yazılır. Sporcu ID, ayrı ad ve soyad, doğum yılı, cinsiyet, kategori ve yarışmadaki SI kullanılır. T.C. kimlik numarası alanı boş kalır. Eksik SI kiralık olarak işaretlenir.
 - **Canlı aktarım** hem OE2010 otomatik FTP gönderimini hem de yönetici panelinden elle HTML yüklemeyi destekler. Her yarışma ayrı dosya alanı kullanır. Ana sitenin [ortak canlı sonuç dosyası](../backend/public/api/results.php) okul sporları için kullanılmaz. Eksik veya bozuk yüklemede son geçerli sonuç ve güncelleme zamanı korunur.
-- **Kesin sonuçlar** için mevcut [OE2010 sonuç okuyucusu](../backend/src/Services/ResultImportService.php) değerlendirilir. Ana sitenin sezon puanlama kuralları kendiliğinden uygulanmaz. Canlı ve kesin yayımlar ayrı yönetilir.
+- **Kesin sonuçlar** için mevcut [OE2010 sonuç okuyucusu](../backend/src/Services/ResultImportService.php) kullanılır. Ana sitenin sezon puanlama kuralları kendiliğinden uygulanmaz. Canlı ve kesin yayımlar ayrı yönetilir.
 - **Yönetici raporları** tüm yarışmacılar, kategori, okul, eksik veya kiralık SI ve öğretmen iletişim listeleri için Excel çıktısı, okul listeleri ve yoklama için PDF çıktısı sunar.
 
 ## 7. Teknik yapı ve uygulama sırası

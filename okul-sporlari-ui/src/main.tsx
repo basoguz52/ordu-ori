@@ -1,3 +1,4 @@
+import { Links, Board } from "./Publishing";
 import { Participants } from "./Reports";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -77,6 +78,7 @@ function EventCard({ race: r }: { race: Race }) {
           {r.registration_end_at.slice(11, 16)}
         </p>
       )}
+      <Links race={r} />
       {!!r.participants_public && (
         <a className="link mr-5" href={"#sporcular/" + r.id}>
           Kayıtlı sporcular <ArrowRight />
@@ -141,6 +143,7 @@ function App() {
     localStorage.setItem("tema", dark ? "koyu" : "acik");
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+  const board = /^(live|official)\/([1-9]\d*)$/.exec(page);
   const roster = /^sporcular\/([1-9]\d*)$/.exec(page)?.[1];
   const races = page === "yarismalar",
     news = page === "duyurular",
@@ -265,8 +268,9 @@ function App() {
                 </p>
               )}
               {!feed && !error && <p>Yükleniyor…</p>}
+              {board && <Board key={page} kind={board[1]} id={board[2]} />}
               {roster && <Participants key={roster} id={roster} />}
-              {!roster && feed && !news && (
+              {!board && !roster && feed && !news && (
                 <section>
                   <div className="heading">
                     <h2>
@@ -292,7 +296,7 @@ function App() {
                   )}
                 </section>
               )}
-              {!roster && feed && !races && (
+              {!board && !roster && feed && !races && (
                 <section>
                   <div className="heading">
                     <h2>

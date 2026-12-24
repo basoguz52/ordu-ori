@@ -2,6 +2,7 @@
 
 use App\Services\SchoolAccess;
 use App\Services\SchoolReports;
+use App\Services\SchoolPublishing;
 use App\Services\SchoolRaces;
 use App\Support\ApiException;
 use Illuminate\Database\Capsule\Manager as DB;
@@ -32,6 +33,39 @@ final class SchoolController
             throw new ApiException('validation_error', 'Geçerli bir kimlik gerekli.', 422);
         }
         return (int) $value;
+    }
+
+    public static function news(Request $req): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => $req->method === 'GET'
+            ? DB::table('school_announcements')->orderByDesc('id')->get()
+            : DB::connection()->transaction(fn() => SchoolPublishing::announcement($req->json ?? [])));
+    }
+
+    public static function publish(Request $req, array $params): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolPublishing::change(self::id($params['event']), $params['type'], $req->json ?? [])));
+    }
+
+    public static function publication(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(function () use ($params) {
+            $id = self::id($params['event']);
+            $file = DB::connection()->transaction(fn() => SchoolPublishing::read($id, $params['type']));
+            if (isset($file['pdf'])) {
+                header('Content-Type: application/pdf');
+                header('X-Content-Type-Options: nosniff');
+                header('Content-Security-Policy: sandbox');
+                header('Content-Disposition: attachment; filename="okul-'.$id.'-'.$params['type'].'.pdf"');
+                echo $file['pdf'];
+                exit;
+            }
+            return $file;
+        });
     }
 
     public static function participants(array $params): void
@@ -117,6 +151,7 @@ final class SchoolController
             foreach ($events as $event) {
                 $event->registration_open = SchoolRaces::open($event, $local);
             }
+            SchoolPublishing::links($events);
             $news = DB::table('school_announcements as a')
                 ->leftJoin('school_events as e', 'e.id', '=', 'a.event_id')
                 ->where(fn($q) => $q->whereNull('a.event_id')->orWhere('e.published', 1))

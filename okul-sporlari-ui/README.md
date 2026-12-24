@@ -15,7 +15,7 @@ Vite varsayılan olarak /api isteklerini http://127.0.0.1:8000 adresine aktarır
 
 - Ana sayfa, yarışmalar ve duyurular GET /api/school/home üzerinden yayımlanmış verileri yükler. Yarışma saatleri Türkiye yerel saatiyle gösterilir.
 - Öğretmenler #kayit veya #giris üzerinden okul başvurusuna, yöneticiler #panel üzerinden okul ve başvuru işlemlerine ulaşır. Şifre sıfırlama ve iletişim ana site üzerinden yürür.
-- Sporcu havuzu bu sürümde salt okunur. Yarışmaya kayıt ve sonuçlar sonraki aşamalardadır.
+- Onaylı öğretmenler havuzlarını yönetebilir, sporcularını yarışmaya ekleyip çıkarabilir. Yönetici dönem, kategori ve yarışma tanımlar. Sonuçlar sonraki aşamadadır.
 
 ## Tarayıcı testleri
 

@@ -70,6 +70,31 @@ Csrf::setCookie();
 Csrf::verify($req);
 
 // Okul sporları
+$router->add('GET', '/api/school/events/{event}/publications/{type}', fn($req,$p) => SchoolController::publication($p));
+$router->add('POST', '/api/school/admin/events/{event}/publications/{type}', fn($req,$p) => SchoolController::publish($req,$p));
+$router->add('GET', '/api/school/admin/news', fn($req) => SchoolController::news($req));
+$router->add('POST', '/api/school/admin/news', fn($req) => SchoolController::news($req));
+$router->add('GET', '/api/school/events/{event}/participants', fn($req, $p) => SchoolController::participants($p));
+$router->add('GET', '/api/school/admin/events/{event}/report', fn($req, $p) => SchoolController::report($req, $p));
+$router->add('PUT', '/api/school/admin/events/{event}/si', fn($req, $p) => SchoolController::report($req, $p));
+$router->add('GET', '/api/school/admin/events/{event}/oe2010', fn($req, $p) => SchoolController::report($req, $p, true));
+$router->add('GET', '/api/school/panel', fn($req) => SchoolController::panel($req));
+$router->add('POST', '/api/school/admin/config/{kind}', fn($req, $p) => SchoolController::configure($req, $p));
+$router->add('POST', '/api/school/athletes', fn($req, $p) => SchoolController::changeRoster($req, $p));
+foreach (['PUT','DELETE'] as $method) {
+    $router->add($method, '/api/school/athletes/{id}', fn($req, $p) => SchoolController::changeRoster($req, $p));
+}
+foreach (['POST','DELETE'] as $method) {
+    $router->add($method, '/api/school/events/{event}/entries', fn($req, $p) => SchoolController::changeRoster($req, $p));
+}
+$router->add('PUT', '/api/school/profile', function ($req) {
+    Auth::requireUser();
+    AuthController::updateProfile($req);
+});
+$router->add('POST', '/api/school/password', function ($req) {
+    Auth::requireUser();
+    AuthController::changePassword($req);
+});
 $router->add('GET', '/api/school/home', fn() => SchoolController::home());
 $router->add('POST', '/api/school/login', fn($req) => AuthController::login($req));
 $router->add('POST', '/api/school/logout', fn($req) => AuthController::logout($req));

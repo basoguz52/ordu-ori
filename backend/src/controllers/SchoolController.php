@@ -1,6 +1,9 @@
 <?php
 
 use App\Services\SchoolAccess;
+use App\Services\SchoolReports;
+use App\Services\SchoolPublishing;
+use App\Services\SchoolRaces;
 use App\Support\ApiException;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Database\QueryException;
@@ -15,7 +18,7 @@ final class SchoolController
             Response::error($e->errorCode, $e->getMessage(), $e->status);
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062) {
-                Response::error('conflict', 'Kayıt zaten var veya okul başka bir öğretmene bağlı.', 409);
+                Response::error('conflict', 'Kayıt zaten var. Okul bağlantısını veya benzersiz alanları kontrol edin.', 409);
                 return;
             }
             error_log('School database error: ' . $e->getCode());
@@ -32,6 +35,106 @@ final class SchoolController
         return (int) $value;
     }
 
+    public static function news(Request $req): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => $req->method === 'GET'
+            ? DB::table('school_announcements')->orderByDesc('id')->get()
+            : DB::connection()->transaction(fn() => SchoolPublishing::announcement($req->json ?? [])));
+    }
+
+    public static function publish(Request $req, array $params): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolPublishing::change(self::id($params['event']), $params['type'], $req->json ?? [])));
+    }
+
+    public static function publication(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(function () use ($params) {
+            $id = self::id($params['event']);
+            $file = DB::connection()->transaction(fn() => SchoolPublishing::read($id, $params['type']));
+            if (isset($file['pdf'])) {
+                header('Content-Type: application/pdf');
+                header('X-Content-Type-Options: nosniff');
+                header('Content-Security-Policy: sandbox');
+                header('Content-Disposition: attachment; filename="okul-'.$id.'-'.$params['type'].'.pdf"');
+                echo $file['pdf'];
+                exit;
+            }
+            return $file;
+        });
+    }
+
+    public static function participants(array $params): void
+    {
+        header('Cache-Control: no-store');
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolReports::participants(self::id($params['event']))));
+    }
+
+    public static function report(Request $req, array $params, bool $csv = false): void
+    {
+        $admin = Auth::requireAdmin();
+        header('Cache-Control: no-store');
+        self::respond(function () use ($admin, $req, $params, $csv) {
+            $id = self::id($params['event']);
+            if ($csv) {
+                EventController::schoolCsv($id, SchoolReports::rows($id));
+            }
+            return DB::connection()->transaction(fn() => $req->method === 'PUT'
+                ? SchoolReports::assign($id, $admin->id, $req->json['changes'] ?? null)
+                : SchoolReports::report($id), 3);
+        });
+    }
+
+    public static function configure(Request $req, array $params): void
+    {
+        Auth::requireAdmin();
+        self::respond(fn() => DB::connection()->transaction(fn() =>
+            SchoolRaces::configure($params['kind'], $req->json ?? []), 3));
+    }
+
+    public static function panel(Request $req): void
+    {
+        $user = Auth::requireUser();
+        self::respond(function () use ($user, $req) {
+            $admin = (bool)$user->is_admin;
+            $school = $admin ? (int)($req->query['school_id'] ?? 0) : SchoolAccess::requireSchool($user->id);
+            $data = SchoolRaces::catalog($admin);
+            $data['athletes'] = DB::table('school_athletes')->where('school_id',$school)
+                ->whereNull('archived_at')->orderBy('last_name')->get();
+            $data['entries'] = DB::table('school_registrations')->where('school_id',$school)
+                ->whereIn('event_id',$data['events']->pluck('id'))->orderBy('last_name')->get();
+            return $data;
+        });
+    }
+
+    public static function changeRoster(Request $req, array $params): void
+    {
+        $user = Auth::requireUser();
+        self::respond(fn() => DB::connection()->transaction(function () use ($req,$params,$user) {
+            $b = $req->json ?? [];
+            if ($user->is_admin) {
+                $school = self::id($b['school_id'] ?? null);
+                SchoolRaces::check((bool)DB::table('schools')->where('active',1)->sharedLock()->find($school), 'Okul seçin.');
+            } else {
+                // Yetki devri kayıt tamamlanana kadar beklesin.
+                $school = DB::table('school_teachers as t')->join('schools as s','s.id','=','t.school_id')
+                    ->where('t.user_id',$user->id)->where('t.status','approved')->where('s.active',1)
+                    ->sharedLock()->value('s.id');
+                SchoolRaces::check((bool)$school,'Aktif okul yetkisi gerekli.',403);
+            }
+            $remove = $req->method === 'DELETE';
+            if (isset($params['event'])) {
+                return SchoolRaces::register($user->id,$school,self::id($params['event']),$b,$user->is_admin,$remove);
+            }
+            return SchoolRaces::athlete($user->id,$school,$b,isset($params['id']) ? self::id($params['id']) : null,$remove);
+        }, 3));
+    }
+
     public static function home(): void
     {
         self::respond(function () {
@@ -44,12 +147,11 @@ final class SchoolController
                 ->orderByRaw('ABS(TIMESTAMPDIFF(SECOND, ?, e.starts_at))', [$local])
                 ->get(['e.id', 'e.name', 'e.description', 'e.location', 'e.maps_url', 's.name as season',
                     'e.starts_at', 'e.registration_start_at', 'e.registration_end_at',
-                    'e.registration_mode', 'e.live_enabled']);
+                    'e.registration_mode', 'e.live_enabled', 'e.participants_public']);
             foreach ($events as $event) {
-                $event->registration_open = $event->registration_mode === 'open' ||
-                    ($event->registration_mode === 'auto' && $event->registration_start_at <= $local
-                        && $local < $event->registration_end_at);
+                $event->registration_open = SchoolRaces::open($event, $local);
             }
+            SchoolPublishing::links($events);
             $news = DB::table('school_announcements as a')
                 ->leftJoin('school_events as e', 'e.id', '=', 'a.event_id')
                 ->where(fn($q) => $q->whereNull('a.event_id')->orWhere('e.published', 1))

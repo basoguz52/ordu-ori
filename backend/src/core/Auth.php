@@ -12,9 +12,15 @@ use App\Models\User;
  */
 final class Auth
 {
+  public static function sessionKey(): string
+  {
+    return session_name() === 'SCHOOLSESSID' ? 'school_user_id' : 'user_id';
+  }
+
   public static function userId(): ?int
   {
-    return isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+    $key = self::sessionKey();
+    return isset($_SESSION[$key]) ? (int) $_SESSION[$key] : null;
   }
 
   public static function requireUserId(): int

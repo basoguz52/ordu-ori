@@ -1,0 +1,1 @@
+ALTER TABLE school_events ADD COLUMN IF NOT EXISTS participants_public TINYINT(1) NOT NULL DEFAULT 0;

@@ -99,8 +99,14 @@ final class AuthController
       return;
     }
 
+    if ($u->school_only && !$u->is_admin && !$u->is_club_manager && !$u->is_referee
+        && Auth::sessionKey() !== 'school_user_id') {
+      Response::error('school_only', 'Okul Sporları sitesinden giriş yapın.', 403);
+      return;
+    }
+
     session_regenerate_id(true);
-    $_SESSION['user_id'] = (int) $u->id;
+    $_SESSION[Auth::sessionKey()] = (int) $u->id;
 
     Response::json(['user' => self::publicUser($u)]);
   }
